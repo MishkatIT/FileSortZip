@@ -7,7 +7,7 @@ Settings are remembered between sessions (%APPDATA%/FileSortZip/settings.json,
 ~/.config/FileSortZip on macOS/Linux).
 Originals are never deleted unless you choose "Move" when sorting into folders.
 """
-import os, sys, io, json, shutil, zipfile, tarfile, tempfile, fnmatch, threading, subprocess, datetime
+import os, sys, io, queue, json, shutil, zipfile, tarfile, tempfile, fnmatch, threading, subprocess, datetime
 import re
 from collections import Counter
 import tkinter as tk
@@ -85,18 +85,50 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # one cool graphite ramp; the brand blue (from the app icon) only marks selection and the main action
 BG, CARD, LINE, LINE_2 = "#F3F4F6", "#FFFFFF", "#E3E5E9", "#D3D7DE"
 TEXT, TEXT_2, MUTED, FAINT = "#1C1F24", "#4B5160", "#6B7280", "#A3A9B4"
-ACCENT, ACCENT_DK, ACCENT_LT = "#2F4B9A", "#243B7A", "#EEF1FA"
-OK, ERR = "#1F7A4D", "#B42318"
+ACCENT, ACCENT_DK, ACCENT_LT = "#2F4B9A", "#243B7A", "#EEF1FA"      # indigo: packing, selection, main action
+TEAL, TEAL_LT = "#0E7C74", "#E2F3F1"                                 # teal: input steps, progress, done
+AMBER, AMBER_LT = "#A86812", "#FBF1E0"                               # amber: output, settings, notes
+OK, ERR = TEAL, "#B42318"
+
+
+def rounded(w, h, r, fill, outer, border=None, bw=1.0):
+    """Anti-aliased rounded rectangle as a PhotoImage (tkinter has no rounded corners of its own)."""
+    def inside(x, y, inset):
+        rr = max(r - inset, 0.5)
+        cx = min(max(x, inset + rr), w - inset - rr); cy = min(max(y, inset + rr), h - inset - rr)
+        return (x - cx) ** 2 + (y - cy) ** 2 <= rr * rr and inset <= x <= w - inset and inset <= y <= h - inset
+    hexrgb = lambda c: tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
+    F, O = hexrgb(fill), hexrgb(outer); Bc = hexrgb(border) if border else F
+    ss = (0.17, 0.5, 0.83)
+    img = tk.PhotoImage(width=w, height=h)
+    rows = []
+    for y in range(h):
+        row = []
+        for x in range(w):
+            co = ci = 0
+            for dy in ss:
+                for dx in ss:
+                    px, py = x + dx, y + dy
+                    if inside(px, py, 0):
+                        co += 1
+                        if not border or inside(px, py, bw):
+                            ci += 1
+            co /= 9; ci /= 9
+            c = [O[k] * (1 - co) + Bc[k] * (co - ci) + F[k] * ci for k in range(3)]
+            row.append("#%02x%02x%02x" % tuple(int(round(v)) for v in c))
+        rows.append("{" + " ".join(row) + "}")
+    img.put(" ".join(rows))
+    return img
 FONT = "Segoe UI" if sys.platform.startswith("win") else ("SF Pro Text" if sys.platform == "darwin" else "DejaVu Sans")
 FONT_MED = "Segoe UI Semibold" if sys.platform.startswith("win") else FONT   # weight 600 for titles only
 
-ICONS = {   # 18px line icons + 16px check/radio marks, PNG base64 (drawn for FileSortZip)
-    "folder": "iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAACN0lEQVR42q1TPWtUQRQ9Z2berlmTsFoEbcQfYKOdAVnED1JZuT9A7IwQDLGU2RexsDFqSCRBsLBzbe0Ef4FYaCWIYAIbv1Z32fDevjcz12I3axKSGIIHbjFzZ86ce+8Z4i9Yrb5Qg1UVQL2Oer3usV9Ya9VBcpvBfkilYs3p8cLZLAsEHIqFAtP1tPPk8d231loVxzWB7HAbFACgtVa1WjgZjH5eHCqNbz7nXI5uklYXH8Yv91Icx3EgAExO1+ojo+Wr7VbzI6m+QIQCoTHReYF89c6fiwJ+AGUkh7oCAENpwiRJZXn5fgsAFAAI8EEbE5RSTxce1C4tzMUXF+dmL+RZNlsqjRwj+N5prjjdWonydDXK01Wn+bl0ZPTT5K3aNQAw/SpTAiqARWutajaPRmtrx51PXt/raH1GG1Nx3oH9hwFARCITReUsy68DeGb6+6pHKBLHcbDW+vn5qQDAA7gyZefKLu2V5LNI60LuC647TqpXgLQHinaB9OYieBTz9/bkzZk7bZLcEPEvjwhAgQiBXlQqbwwg9H6riH2ZDWSPEJSxse8CUKjUFleZbf5S1loDwFhrd+RsNhvaWstvbaV3IgokAaITx7ED4PbQ5wDgxoz9tTGgAZEQpazbdSK4PDldKxFQAoRdmqYIBJFwwjvvhKqw2UentNHm8PDwRBQVJ/bTNu8dqBSSNPk5IIpEbifrnXd5nlPQCSLCvXtPEZKRUggMy/if4MYPbjQa+iAES0tLjqT8AYMaAfebGGLSAAAAAElFTkSuQmCC",
-    "files": "iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAAChElEQVR42qVUTWsUQRB91T0zO7vJZiUYMAHRey6iJyHiQQQV9CAkeM7Nj6irBEWEcQx6UzEE9OAl4MkFEa/+gYhCECUHEWMMIomJbpL9mJ3trvKwH9nNBxF80FAUU29evapuYBuICGFn0KZgK1wJHu0qRxVpz/5Br7+HwjC7AkC2JQqCQAFQS2uYcF3vXFytEkR0SwFrx2Vm+5Hi6Oz4+P0lAFCtJIODLzQAtbBQ6AZomFkyBPYIpIlIg0iBiIwx6WSyY4DJP0BEMjSUU04rUS43ZOvh4oVrd4rWGr1C6d7nD0eLdbVOPo9Oo+klgKPicqVR6zTaCcOQz1++e8jvcE+ztS4zpwCgW1VuXr0xVtaOpxbXSp+ePA5fXcwGTERKmJvWOCJCRCTDw6Np7chr1/X6VsuriKIIAOD7ydsAkFSClJ/CyPWg3zIVSbXb22hNMpmUW2HuiCuROXn8iDhauwKAQAYETL2b5ny+4CpSGVFS3TikpkeJhC/lUskmEp5z5tQx2fjN7Lfv/GspT8lUUqpRpDYStSWIiEQEhUIRlhnGWhhra7GxICKI8tYI2F5RG7tS0EpBRBo/qJEwQ+LiAAg9zGyVWjfKwT+DVBzHSHeln2pjazttdlAkIs3TkhOlNUWl0nulndVKpTJdyGOqPnXbRiQA14z3mu00oDWJ1hpeyr30YOzW20Z+cjKs6W3sUTYbdMdE81prf/++PtFKty3K/I+f1hhxq9Xqid1pfjMz0+/kckPxps2emVkt9+zNfPAS/uHPX+bq95maWn3fV5btb2PoaxiGEgSB2eI9EQJIRkaCLq+r8yBzLIrXJ8KKxfM8Wl7Ozz2buDdbrxP8H7Z+8P4CWMgt92Q/694AAAAASUVORK5CYII=",
-    "archive": "iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAACVklEQVR42q1UPW8TQRB9s7v35cR2zlEKUyDRhog/QEPjIlAiK//gJEIkQhCKUIrzigIJJEAKisA9TQSUVKkoaKjoEQ0SReKEyDnL9t3tDoXtAyUhgJQp5+PN2zczSxhbc3tbhjs7Av9h9XqdtdY5ztMojmOhdYuXV1s3vcBfyIZDY4EzmREzC6WENWZfZGF7c/NOqrTWdn19UE3S4LXjuK5SCgD9lYG1FlJKJL2DzwA+KAAYDHyC4F6vlzDYfgQoY2YiIv69mJlHHUaRK67vhdIKAgAFAGk6JAo8XwAeA9eklMSn8Jr4jDFs2RoppRrSCIOazaacn5+nvS7eB0GpMRj0vzL4GwBBTMRgAgHEI3ZMbAi46Lr+pSzPPrnWXC+XcaDCMBRa62xlNd4JSlONfr//cuuZfnKWPst3W/enpsuPf3T2tp8+150oihxVRAV5zAwCB3Eci05XXpaO3Miz9AuAgev6C+lw8Gauind7R7bEzAChNFGgGLNlnggrtNaWydyozc4tVWdqGzNh7WFYm12CoFtaayvGZQzYsXRQOCloDgDs+q8OdncTJls1llk5iVUyfzvpe7zuBNBk5FuPHhwS4cVpGvE/AQEijmO1tlZx4rjL3W632IJepUJ1IN0/Orn5BRBbHs8ZyfgQ/3iMK/daCYHAttD1F5AQ5GV5atiicXutVSJAHH/CxMcWV7M8NUKQVwDV63UeJ3VICDlVriy6rrt41manaQoSAgR0Jt9JkRtFkeNMX4iUUjMmzwwznXq5RMxSOTLP88Ms+d5ut9vZuf5HPwFf7wsEsFAzRAAAAABJRU5ErkJggg==",
-    "grid": "iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAADAElEQVR42q2TP2wcRRTGv/dm5nbvznZCYQNSmpQcEQ1NAhIIylQUTCRoMRQ5RcnRmAJpvEWkBCkJlswfiYCUBiQvEmU6QAIpFEARom1TICQUcPDlbvf2bnbmUdjYOQwVfOU86Zvvzfcbwp6cc1wUTxKQ40AWeX4mAIC1VuEflOd5wP8pcs5xlmWxfz47pVOTNX5GIiKmlejG+x/H2/HtGzeyun/BrZo0fXU2rRsAaCWp9nX96Xvvrn9s7RnWRVEQAEDhUpq2n2u0gmIN33h0ut0XKJZfWGu/E8L7WiljFhYAABIFM8Iza2tv5Zcv50PezybRh6YJdTUejMbjF2d1/YOIBGig1+sJEU2rqiwnVXV6UlWnq6osQTT9tU4JAA6MiAIzq6j4yw+uua8E+J2ZeeabCAAiQgKRzSvu5uYVd1MgAhFK0rYAgN4PBCx630QO+OTsYH0E4ESIgYxuJUVxm5aPPZEoZum/6b7evZeSGKMoEp4zguCWNuqUUt2nmRkxRkyn9X0m+rnX68lvI/q+3Vk4CcjzeyugHI9urST1xDnH9DBH9yf6pMRI4puYLBxRs+Efv2xuXrwLAG+sXTrSYXrK+93WjEm1VNVPGxvZDiD0dxzYOcciQltbW4cAtHZLOefYOcfWzs/JWqvyPA/9C27VtFrv+MZriLAyJkqIt42El65ezbbPDtY/NC3zSuM9AYA2RvzMf7a8JP2iKOSgNaZVbcwjQFQCQuObbtrpPDsN+oS1lgF5XaIsQoQgQhJlkSCv3bs3XczzPOwbicgDIpZA8nKbu48S4RsAESZO9zgqQ2jGnLaOc9o6HkIzFqIyLB2N8xz9R+kDHmlJJJIS+nwipQBoA2B4ToriDi0f63W1NhTq2V0AUNp0Q+ODerDD84miXG8avw2wJ0jUWo8mk/LbRDV38jyPAH3ETEMhCkIUmGkIwvWVlWRkrVVz/Z8755aYwZO0lsfTxyjLBsNd6Hd13l07OqmnAgDtNKGNbLBzaEfn3L+9F/311w5NHjr7E0i7hWAX2DOoAAAAAElFTkSuQmCC",
-    "sliders": "iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAACW0lEQVR42o2UP2sUYRCHn3nfvd29M1HEXEjQJhoLU9iqH0DQD3ABRTuNknBKOJH4BzZXGASLYEDF+gqLq7XV0lpkG0XsFE2il1zi7e3uOxY5RSUmN+XMj5nhNw9j6TOiKDLDw8MmjmPdri6/REBPVPlH0gQqNJuTOYCqyuTkpAGYmJiQOI612Wzm/S7E9HQ0UptbOPG/ugBMz0bjBd8/nSfZ21wwYpwCqDMCgHEHLLIUBKWDnc7GU6fumYeH8e1Y1kk/PnpYfyUAM7PzL8ojo2fb6y2M2L8mKYqIkCQdukniBgb3GkFQHL5fZHV1uS2JjnoABrv0fXVZ0jQzqLOImF4XB4qKqCjH/SAY3thovxbVDQXXDbpikOdDZd3s26Mrs7cPXp9bOLWr8ELtwR6A6q175Wqt3qjW6o1q9V55FyT8v8yemZ2/5YfB5aTz4x3IkTAsHgFIks574COKKIiIbpkDKDjPKxzK8iz+OqjnvS025GgYlsas9cZUHXm2hUVYLI1bY8dFBEVB/zyCw1qPtVZL9n/C8wDK+9zV1Xa7oc5JnmeeMXJxa6OkgbiUnDXje75krpiL6bXLKIYDxoaFN48X7/Rn9s27949NTUWlnTS/gfQKhTN5nr4VMLkzijprwTnRc6U9g5c6m5ufgWuIW3FqRDVzhUJ4OE2zD08Wo5d9AdleX3N+EJggCFFVdgBSl1rfVuh2uxbowaiCiCoM+EFwMuumX9I0fSO/8qqaBikGfTFUpj+Prs8tnJi+EY3s6lHvjWwb9Xpd6R1+O10cx9L3G6lUKnanYQA/Aa9/Jomkrw7pAAAAAElFTkSuQmCC",
-    "list": "iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAAB7ElEQVR42rWUvWsUQRjGn3d29j70DlFuRTFaBAOyBxYpbfwrboxXWqyQWOWzsJjdSiyMBI0h+Qs0Wyt2CinsRALZMlgIgidH7gzH3e3svDZeLhJDmvWpppjnYZ53frxATqLRodHYdgAgjlUGAHe1lpfrdUYcA2j8wxrD931KkoTjOM6Q24u01iIKQ55bDO/BAi9XwzdKKeFdr8+QoD6zbbEVRMLyyORYQZmw7Ep30vTTr+tr0UcCQA+WnlaqwnSJCHemb8qdnd3blZr32WYZmO3xCRyJYVEolNFu/zykAV+VWmuKwuXD2YWoKQAopWywsrJvuwcbjnCmjEmZiE4kMTMPi0MSoLc1j3vIUwQAQbDpBsGmO/5FXTjLqPX4DjEzqfnVkke/PhGDfnzzpy9NfLniOqX3sLbPwAGYCUR8rBcxYKV0J0xmklaVm/Kv3sTk+3vcbrsXIKlePl8lBoNOGbbjSHQ7Hbr4HZL+VONRra2thwYAP5rXtwrFc9cGw15mrTiZBINyqSJSmN0XTx638gdydiGaAYD1Z/q1Ukp4N+pNB2JgLLcctpSRGAMpLGXWsuuWJtPU7G881x/yB3JuMbzPTHQEZKfzSjpiKjUpTgMyLaYQ4Hc1Dz387zVCjca28P09PisgSRLKdY38Btkq/m4XSjyzAAAAAElFTkSuQmCC",
+ICONS = {   # 28px section badges + 16px check/radio marks, PNG base64 (drawn for FileSortZip)
+    "folder": "iVBORw0KGgoAAAANSUhEUgAAABwAAAAcCAIAAAD9b0jDAAADHElEQVR42rWWy4tcRRTGzzn1uN232+k4QRBREkREXImRIIp54MJFFm6F8S8QUfwLZiMu3LsRdy4VEhA1GsgiIiKMZEZRgogwMzFEhJn0+956fS6u097p7pm0TlLc1aXqV1XnfN85xQBob/gUB94XMYSUaLGhRRpKt40xoiY/eQLtubLrygQwM9OiA0QAhLljsyWb7YPulOOec+o/0KZHBJasXc6aRCTVGY9IJCLF3HOu50oiEp9S15VHJE64XVf6lPTAuwTIfmgCADAziIjAxLLYrgkYeKeLEKbmx5SaxlqtqhQyEYiGrgTRXcHMVISgAxLXJoPowTz/5c/bWzs7FRcEYX7usRNClGr626Ps24iJA5KeOnxDm4/Xvl+9/PnucMjMFTGG8ObZl9+78Gq3GE9F36c0e/x/oQCMUnfGo3evfNkvioc7HSsqEYR4dzz68Ltvnj9x8oWTj+86N4kvCMt5q0rAfCgzhxiX89Yzjzx65aeNlTPn3z57/q/B4Hje+uDba+9//cU7lz7NrU1AhRTmblGsnDq9+sqFoSvrmdRT9lDMIpJSahpzPG+lBKv1Wy+dW9vavPrrDREBgYgA0koJ8yfrP7zx4pljzaaPcRJfPdd2VXx9jAFACEapj157/frNbRCYOAItY9dv3Vy9/FlD69ns6UP1wUwkzCFGo9S5J56cOLKTNZgppIS5VWYRSTNzAvplAQIRR4AIQ+cOkq1e0IL8jyR5z5FyiMf03GpWKSztfbNenJXRYVBh1iIEWK3b2o5tMCJTcwLQzrKGMSCae149RRx5tzMaNlrtiz+ur21v+phmVwGkRe4U47bNRt5PlDvfUUpk7P3tXq8oi43tzY3ff6ODAgcipYjw7FNPH2s2fUr1IsBb/W49WLmx1//Y/urGz01jq7UHpaMK+sqp0w+1HyiCr8eBbw36HnFSqAA0jMmtPSQPdVH0yyLUvASCYaUbWjsXJ9sw89j7oXOLV/v6xQFqGK3bxg68m0qX/N/uIsxtY8WIdGwWF7rs3Rtqx2ZGRIhoyWZL1h6RW7XoqvXfz8fEvX32/A2STsyZKW4dqwAAAABJRU5ErkJggg==",
+    "files": "iVBORw0KGgoAAAANSUhEUgAAABwAAAAcCAIAAAD9b0jDAAADN0lEQVR42rWWS49UVRDHq+o8bl9susmgghNhYhQYEhMTw9KN4mvrgo1x49ovIMb4FdiQ6BcwukFJ1LCAxISlMZk4bEDiSmkg0YG+3X3veVa5aKdpe7qvY9DKWVXO+aUep/7noIjArkXO4xhdTokZ9meaqKN01xhDaubEGbQKfhg8iyAiwn5NAESEEPu26Nnib9Ad31QhqH9BW7Qs0rN2rSgBgKYxPiYRABRiFUIVPADoyDwMvp04X/dHhdtzRCEOgy+10eMYWIRWQAUARIxSC04ESMwisoBmkXEM2qW0KkoBUIhKqd8nYwKURzFCZjlUllbrkNI8FxFcSjoJI6zMXRF9cuWbr7a3DhYd3i0CIjYhbh458tm5d/udMgnPziNgEtYru8msiO6PqkvbWxMfHtQN5wwIAIhET1h7/fat7cGdN0+dHnq30BK9qjOlMf2yRMB+pxw2zYV3zp05tlEHDwCDavjRt5ddilYpWToRe10sUhqz9duv136+CQAuxkLrm/fv5Zx36snLx46/cXLzY6LMLKvGbG+Mmmjk3AeXvvzl7l1AQGMU0qffX4XMYI229vP33i+NkZXMZZESYh2ji7Hb7b60/my3KBJno1RivjEYPHR15ZxGahOEpV5C1ETj4M+//tbZk5vDpulo/Uc9efXihcxMiO16o1uUAgFcjGPvJ8EnzpMQpgkfLIr2CaT2iUZEmlsAoJC+vvHTOHit1NLxbYt0Xtn+MhAB0Up98eMPqEhyWjXc/wDVSEap6dKkECBzfuWFE4bUi+vrZ45vTJaJkW5JHAFG3u3U9cg1VuuHTQMAIefzZ99+7cSpUfAhRV5WgSVQBGCRJoYDtvjwu8sKaVetoImRRYaungRf+caS2lf6iBiZD5Xl5tNHr9++5WLMwjOxEJFn+r3n1p5MzC1XFQfjUZQ8L1QiYrV+UNfbgzu7SipTUQ4pbawdfv7wU3UMS7skIAYV7rimCn5hh4hoUqU1CxWbcl1a2XcW6dkCQ8736vFSoWIRmBdggKnUU+vNP3qgS4aob4u8p4mIqIgU4mwRoiJqIWaRvi0MEQFAzxY9a7PI47ym0yd6+vT/n5+J//bb8yfk8drMwMkNtAAAAABJRU5ErkJggg==",
+    "archive": "iVBORw0KGgoAAAANSUhEUgAAABwAAAAcCAIAAAD9b0jDAAAC5ElEQVR42rWWPW8dRRSG33NmZnfvrn1tR1Eglm8QFICgIBYBQgFNaEGICkSBKKDnPyDlD0SioIrSUNGidOCCAiELiCgSIiGkJNIFhBRf79fszDkUJv64Xq8NCaecnXn2PZ8zpKp4YCFq3UrXaZS9xWEzTM7RKGVraHeRdqFVI2UdVQEC4aSmABREKEYmz/gAdFbGqhFm/GcTQZ7xYmEA8I7GhyQCYP6HA4Bj1LKOD0nc5ZZ1jFFt3YoqiOZ80f0JPNrImAMnVVG3Yn3Xc3ihSJzFMViCCrarMPd736mNovtlqqpz5vrG7Vu//pkmdkBvjLI8Hr156RlreXcXEaKonRNvjNmatZc/25j+MXPODIglgu/iU+dWLq5PtkvPvCfNHt4qoqPMnlrOnWUi0h6/IapEVFVe+trE9tSzIkQRkdZL3UbqK/jEcZa6LsrxUCKEIMvjdHJ2afPGvbWzS09OVkKQOWbizN3p1m93759eyc+tLvtO6GD12EMyNUnceCHd2vZvvfHsJx9eqFskCVQAgBjeY5TiyrXNT698c3F9bbI6Lqtuf0CPcl/lQUl0Ub/dvHP1yx+sYQAhygfvnH/95TXfRQBE1JtJO9jO6gx9/sX3X339y0KRANguvffh0quT4QoegjJRFHz83kvFKHn+6TMAfr71+/tvvxAFPDjIhqBECBHrzz3+yvk1Y3YKHt6HEOfb+l9AVSGiVd01Pu7EjggSJUvNcAfbIzSSKpzjUUpFnhjD+7tzlJJzPMC1vcO89WFpMb2+cfvGzWkX5OBwgLN8bzpbWkxFTgZVhTW0emZ8f9b8dHP63Y936FD8VDXLbNvEEKU3uNYwhbg3qJip9fGjd1987HRBADGht/mBpg2vXXgixnk/rCGalaFqej4UhcVgNojQtNq0Ye5snjGFIH9thb68y/Fzn4kP+X9qbElVq0Zm5SO4pkSwWJg8YwaQZ5xnfAJlx1/RO1f///mYeLTPnr8BKLCiMav7xfoAAAAASUVORK5CYII=",
+    "grid": "iVBORw0KGgoAAAANSUhEUgAAABwAAAAcCAIAAAD9b0jDAAADt0lEQVR42rVWz2tcVRQ+59773n1vXmaSJpo0RUnATAilVBfBTSRaaCCYhSIoiLi0f0DEncsWcSPSldCNij9oF4EKDRWEVsV2Y6CBaqEDWipCbNqZaaZv7vtx7zldTDKdzIwaTD281Xn3fHz3nO+cc5GZYcesY5NSnrOjR85/NinQ8zDUQklsO7EN2kwoNo4ZAAFhr8YAwIAIUSgLgdgF2ohdMyEh4D8bERQCUYwkAIgWx30iAoAQ2zgAIJzj2Lh9IrZxY+OcY2VSYgbcnUVmbiUXuB2AAEA9BWz5OwLBpKSyvPscM2itlBC0U0MhMEksMUcFr10GRARgk9iu8Cxn5Yg7aTKz1mr9140zZ3/2lJQC42Z2uDx64s3ZQKuVizdWL98ciHwAeBBnS8emX1mYSVKLOxCI4IhVL00p8MzZtUtXfvc80TT5UCn4ae323OzEkfLo6c+u1uomySwABL767Y/q/POTxQFtLXUyU32kx+Ap4Xli4YWpozNjX55fr9YNMxNzoJXW6u3XngOAcxeuB1pRvzbpX3UpsWnyozMH33r1WYFIBC15CMAktYvz5cX5cpJa8Td9ovqCxs18qBh8cf7a19+sZ5aIKcuJGUyaFyN/+dQqABQj36Q5ub0xFQiHp540ma3VzZ17cbXeHB2JxkeLgZZTkyP1reRuzdytmfpW8szESKmonaMuReKdatYDio7ol8omMwvE3Lrx0eJTB0vEvNVIK7eqnhIAkFsqTw4PloI8d7gbtQ8oAGhfppkjYkBg4kB7xOQca192CjMMVJY75n/LKRFHBW/l2xunP70aaIWAJs3LkyMfvLcwPBR++MmPq5crnTp99525PO++vugrqdVLN2t1U62bP//aynN3Ze125VbVJHb1+0qW2Y3NxsZmI8vsxR8qtXqilOgi219SA5GfZPaNpSNfffx6FPraV0ohABRDP7Pu5PLxk8vHM+ui0Md+AI9jOu1Rpw/iLPDVuQvXP1+5Voz8NLPWMgA0TOYr+f5H3wGAr2RsMqY9M106Nj0yXHhiuPD0+GCg1dzsRHlyOAzUyy9Nh4F3aKx0aKwUBt7ii+UDQ0FX4wMA3qvn1nGXV/uydj9pDTAiLg1opYRzLCXW7puWKpn5wGBIxJ3tzwxKIjZi20yod0grKVqjGwGs2x7kzKDUo8v1cmSGQiBUqIVJuxODiNZxe+4jbq8GRLCWOo5BTyCEWggpMQolUZ/f7W8v/tZCjUIpJQoAKASiEAiifcmotaJbq///fEw83mfPQ9vSCS0WPdrbAAAAAElFTkSuQmCC",
+    "sliders": "iVBORw0KGgoAAAANSUhEUgAAABwAAAAcCAIAAAD9b0jDAAADrUlEQVR42rVWXWtcVRRd+3zcO7lJZiZNLDSptmlritT6mfjSILQPPlalIqX+BMF/YCn+BME/oFgEEc2jD0aUCNYgrdAiJpFMxQw2nSQzk+ncufees7cPk8SZpG0So/vxsu+666y179qHRASbJT6TrC6uJeywtyJlyOTI5knbfx5ugXJS46QKYRABhL2WQASkVFhUYaELlOMVTmsgjX9d4lVQUD2DANQGx7QGMjhIkeG0xkkNgBLOOKmCNCAHAoWANCdV4UxJWofwXt9jz+wg8pgOSetGXGubLSIMAdD5JWq7YaMCtOXWuktb1PaTQKQ6O8W1jLADdYHasBdKQdkuQYjAXLrxRbX829OTV3qPjMFnYAdml8adbcLOdHMUHeTmZ66X73w7NPoS+2xLLmVsc6089/0nWRyXb08fH78owpXSreEz50+eu+w3iG8iZ7XSFiQp45LGV1cnH1RWoDsEIECgNKKBJ7QJWo3VZD0mDfHoHRp844MZE/Z1nth0Mmd2Niq+fOn9xZ++tLl+Yae0AcAuI21d0lievxG34sLwqaNnnxHhrNUYfeVNGxV99iimm3xNTx42RBbD9vjGKgDddwhZC0R/zE5Vy3Onzl2ODo/CpQh6kCUurm9zpRtURNmwVa/U7y0Unzx7f/7Hnz+/BmD87WtDJyY4a9kor7TNWg2fJUqb+l8L/YdP5PJDnCV4lKYgJeKnP3ynUrrZO/hU2ljxWQJA2zCIiiIszIAQKRCR0s3VpcHjL1x471MivRka2zTdNBqkOEsalbsQ0TYHII3Xk2ZNmImISG2MNSlxKUhBtufPzuMHSWNtpXRLB1GjUrrz9UcAzrz2bmF4zNiQvU/j9h9IILB3g8eeD/sGOEuxm1H9CHoBDRiJ70GEoiPJytzCzPXi8OmRiUuAwgY9h/SBi9e3GbVz+Hvmv/t46fb00OiL7DNlAoiA6O7s1PLvv9hcMPbqN9HACLtUGVtZvDny7IWTk1d8Gu9/+AVhf0+u75B3aXPtPnugneP7GP63rpZmp0wYgbntnNKmuvRrtTxvc9HR586bXK8wk1IuaR6feH0Pww+YINqcgw1NyNjG8uLCD58Vh08fG79InekFuLS5Pa/d+p/is06lZWe8imgbqlwfvHPxunTHeVf0iZC25OMKJ3V0ZeJD01dYPIFI6cfHuArzioL87ohtPsrsggiAFAV5RcqqsAjx+1nLD8eDeBUWSVkFQIUFFRQg7mB7z6mg0F79/+dl4r+99vwNKgglsQ6trlgAAAAASUVORK5CYII=",
+    "list": "iVBORw0KGgoAAAANSUhEUgAAABwAAAAcCAIAAAD9b0jDAAAC8klEQVR42rWWz29UVRTHv+fc+96bTtuZISVINClVlpAACychupGF0ZUpK0Ki/gPG6Mo/wSUbtiRA4gqBFRtIDAtMIybCRhJCTGtigyjUmWmZH/fde78uCnTem7ZObTnLm7xvzvmez/3eJyTxshhy5h36PqPHeCVqxVYkqYlJNg5ficZBOw5aYIQIIBi3CBKimjU0qxdEY+9ZdG2Iwf8uBk3rOjEDQF/06NoQi92U2OjacdAGoIx5HLQgBuCuREGIiYMWY650HTBir4qRrmPp+6NrYQwARA1IkgC3mEMhENFhF+j7ltFDSqJMqnUAvreqNlWbQhVqwJKuIOaI0bve0Jkw+tHlUGy6+NNVkLPN+e7K8v3r307U38hqMwwFeNUkTxd/efPIB4ffOxNcX4Y6K4qSotb31xYufc3gDzXnl+5e+/XmlWwSMWwyOgL+fPjj7PGPbDY1PHFRVIT0tjJ98rNzQCQw15xvLT903bZay+L4Ipr3195uzifVRsgLnUreXhoxgLZaA+C7bTGJmdyHkCMGiGxsSwASSQX5wPc6pa1s6mni1v4BoEkmav56cDurNtLJBqMf4oQipvPkt+kD71Rq+2M+wDaeQjX6/IfznyL6D7+58fvP1+9c+KLaOGhsyiLOoqa7sjwzd/zUl9+JmJehsXmnI9dPpN/5mwyjAUXvIAqWQR/1lGKS4Prr46uaZ0v3XbclajCKafAzh45lU/ti7rDjRUmyHj0j5eGe+97qGItKssWF74E42zzdW1m+d/GrifqBbHo/g3/1LQk19univbeOnjr8/tngev8J/+rC5XX4Ty/dvfbg1tVt4H/yaGH2xMfjwD918vNzIF/A//hR/rwlxpbvvqofdOfe/WQ8+EFbmS4EypbZKAC865ZP/eofDHnJ6XL0yfbMacFAk1ixFQZXIk3UbFAqsqOUFltRSWsQ3bPkF5W0pqKJZg0w7ORZ3sJfBs0aookC0KyuaR30u3udvKb19af/df5M7O1vz78hI6NNuhpiFAAAAABJRU5ErkJggg==",
     "check_off": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABlElEQVR42s2Ty2pTURiF19qXs9OqvaAoCCIiiBWrYBFpOuqoDyCF4iuIz3AewoeoBqFPIAXBIMaBFygO6tQqKJqkR2OS8y8HKbY5CqU6ccGe/PB9a7MvlESSAoDnL7eumnC2t1uIJHEgklM6VoMTdm8tXHkGQHmeO+Z57lZWVmfk7H6I/nYMIQkCMMYDezMzMzM1rT+8u7h47TVJ4vGT1vrc5UtrJyaDshgAVuF9h8nULfpu6+32u9nj/mbYfNqaTyGtzk7VhimL/g/V1TBl2fDM6VMX3+/s3HEwnUu15J2jlw6FIY0kWYyScMFBGEg2mh6Kj+9EwMCNTvto5C8DQYd/zH8gcN7pb2EJcpL83jM7Mu9IHyR2yrIkwRKAlzS6z6qSYzUyMwrouJPT2Yui+Nb62u15AAOSJYGSrKz92fBLuwgfPn4qJiYnHhAAms1X8z4LD6dnpuayGA5U/v4ZzIR2u/u5UxT3lpdurIc8z129fv3NxsZmvRTWTHa+3/sOsWIwIKYoz9julz8eLS8tbDcaDf8Tj5qwle5Yjh4AAAAASUVORK5CYII=",
     "check_on": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACc0lEQVR42n2TTYiNcRTGf+f833fu3BnmXoMUI4QFZkKxkO8NkZQkLGSFfBYrZXKTsrChLISysPFZSCg7GxQZnxuxUD4GwzRz587ce9/3/z8WI66heerszu8snuc5AghgAPPWXWg1C+N9JTFzQaiReDUihzjX13Fj66NBpqACBZ25oiUfZ/SUIOuBDMMriOiDxJLdr25teyEAbavPXqxvaN5UHfhuw5GCEMwszjRpUu17ZyTzpW3VmTZV7UAwLDgQ+S8skKSBOHKE4NMoboy8L+1Rp2GiqHPDw4L3xuh8lnI5QUQFzAg6RVGSocu1iiOlq7uflUumcv30BmbPGMdAOUFVBbFEzVRq4ST1v49ETukpVlgwdwKFfYtJfeBbdz9xpJgZBqK18EA5oTmXpVpNiSKlt1RlckuOc8fWYAa7Dt/l/Yce6mKH/bJbAVSFgXLKnJnjuHVuI5vXtvLpS5HR+XpOtK8gNzLDjvbbPH3dSb6pHh/+hBUBmEEUCd9+9NPZ1Uf77kVUKimrl09j1vSxFE7e51HHR5rzWdI0/OWRiqiZGXWx48PnIlsO3OTVm68cPbCMBXNbOH72IeevPac59y8siEUB7xRnIRgjGmOKpQo7Dt3h4M6FdPeUOX/1GWNGNZD6MDRdM8xF6qUXZwJ4781l62N6S1X2H72HqNCYjTGzoZW0Qd+lV6uNo54E7x9HmSZnZon3wTsV3zSizo9siD1m3moHS53LRN5XSipyafAXVp1pc3HmsoqbMfiY/y0khiEIZvY9Tct7X97ZflGgoHAkzF56Iq+5/CZMJoVQxbB/rjiNzcT1SLl4rePenrdsuOJ+Aj65Jd7HgM/rAAAAAElFTkSuQmCC",
     "radio_off": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACf0lEQVR42oVTTU9TURScc99HbV9LK6JgNbowho1JxTRBUMGoCxMXbgx/wo0xIXGjf8AFib/AjYnp0p1xoREIhVQCDbQExBQEKUGxtH3t633v3eOCFpuIcJY3M5O5c84Q2iaVYm1khHwAWFz8dvFnZa83ZFpsCLGVSFzKEZFiZgIAImIAoBaZmYmIeDI9dwdCjBJowDSNqCBCoyEdX3EexK9u9idet+NBREilUhoAfJ6aHZvNLvNmcZfLFZsbUioppapUa7y9U+L8yneenJ5/v7Cw3nkgwswaEfmfJr6Mxc/Fn/SciviRiAUAos0hA2ApXX9rZ88oFNanu2KBoVwu5wMAJtLzt2azK1y1a5KZlVKKlVLcGrX/yMzMnuc3Vte2+eN45hkACGYW0nVfnO3ughUKiubfQHQQD2g/NDAzNE0YndGQEoKeTk1lu0U6PXfB0LSBsBXgpu3/TlOUwtYJxGKx0w2Wd4VUfm8wFAyZpt7E0FEaYAZ0XeewFWLfVwnBSgkhxLHEw9wwkRCmFthw6k7Ddb3WPRxDBJRSVKs7ZBAVhGm6S05DLts1CQDqaPsMAFy1HSqVSg7p+geRTCZd0ujl7u8KuZ7nt9I+nEwA4O1V6uRK781Q/9VlLZVKaQ/u38vmlr7e0PTA5YgVkEKIgyPiv2tkInibxV/G2vrmjhmJPjp/5mSdWuWYyec7ZVm+i/f0DEY7gugIB5VhGAwAnu+TbddFuepg40ex6Lrew+HBvhlmFtRejEwmYzieMSoEPbasUDxsWSACanUH5bJte77/lqX7fHg4ucXMgojUP20EgGx2tdtxndt2vdFn6BrrhlYAYfz6tSu5JlYQkQKAP769azcMcbmKAAAAAElFTkSuQmCC",
@@ -113,7 +145,10 @@ MODES = [   # {A} = chosen format (Zip, RAR, 7Z …), {ext} = its extension
     ("folders",    "Sort into folders",    "No archive, files copied\nor moved into folders"),
     ("subfolders", "{A} each subfolder",   "Each subfolder becomes\nits own {A}"),
 ]
-USES_PREFIX = {"by_format", "package"}          # modes whose output names start with the prefix
+USES_PREFIX = {"by_format", "package"}
+JUNK_DIRS = {"node_modules", "__pycache__", "$recycle.bin", "system volume information", "venv", ".venv"}
+MAX_FILES = 50000          # stop scanning past this many files (a whole drive is not a delivery folder)
+MAX_ROWS = 200             # preview rows shown per archive / folder          # modes whose output names start with the prefix
 ARCHIVE_EXTS = {"ZIP", "7Z", "RAR", "TAR", "GZ", "TGZ", "XZ", "BZ2"}
 
 
@@ -179,17 +214,33 @@ class Packager:
     def __init__(self, s):
         self.s = s
 
-    def scan(self, folder):
+    def scan(self, folder, cancelled=lambda: False):
+        """Matching files in folder. Fills self.sizes; sets self.truncated past MAX_FILES."""
         s, out = self.s, []
+        self.sizes, self.truncated = {}, False
         skip = {os.path.normcase(os.path.abspath(self.out_dir(folder)))}
-        if s["recursive"] or s["mode"] == "subfolders":        # subfolder mode always needs subfolders
-            for root, dirs, files in os.walk(folder):
-                dirs[:] = [d for d in dirs if not d.startswith((".", "_Packaged"))
-                           and os.path.normcase(os.path.abspath(os.path.join(root, d))) not in skip]
-                out += [os.path.join(root, f) for f in files]
-        else:
-            out = [os.path.join(folder, f) for f in os.listdir(folder)
-                   if os.path.isfile(os.path.join(folder, f))]
+        deep = s["recursive"] or s["mode"] == "subfolders"      # subfolder mode always needs subfolders
+        stack = [folder]
+        while stack and not cancelled():
+            here = stack.pop()
+            try:
+                entries = list(os.scandir(here))
+            except OSError:
+                continue
+            for e in entries:
+                try:
+                    if e.is_dir(follow_symlinks=False):
+                        n = e.name
+                        if deep and not n.startswith((".", "_Packaged")) and n.lower() not in JUNK_DIRS \
+                                and os.path.normcase(os.path.abspath(e.path)) not in skip:
+                            stack.append(e.path)
+                    elif e.is_file():
+                        out.append(e.path); self.sizes[e.path] = e.stat().st_size
+                except OSError:
+                    continue
+            if len(out) > MAX_FILES:
+                self.truncated = True
+                break
         pats = [p.strip() for p in s["exclude"].split(",") if p.strip()]
         res = []
         for p in out:
@@ -374,26 +425,57 @@ class Packager:
 
 
 # ---------------------------------------------------------------- UI
+def set_app_id():
+    """Windows: show FileSortZip (and its icon) in the taskbar instead of grouping it under Python."""
+    if sys.platform.startswith("win"):
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("FileSortZip.App")
+        except Exception:
+            pass
+
+
 class App(tk.Tk):
     def __init__(self, start=None):
+        set_app_id()
         super().__init__()
         self.s = dict(DEFAULTS); self.s.update(self._load())
         if start:
             self.s["folder"] = start; self.s["prefix"] = ""
         self.pk = Packager(self.s)
         self.files, self.ext_vars, self.busy = [], {}, False
+        self.sizes, self.scanning, self._scan_token, self._preview_job = {}, False, 0, None
+        self._inbox = queue.Queue()            # worker threads post here; only the window thread touches widgets
         self.title(APP)
         try:
-            self.iconbitmap(os.path.join(HERE, "filesortzip.ico"))
+            self.iconbitmap(default=os.path.join(HERE, "filesortzip.ico"))     # this and every dialog
         except Exception:
             pass
-        W = min(1240, self.winfo_screenwidth() - 40); H = min(840, self.winfo_screenheight() - 80)
+        W = min(1240, self.winfo_screenwidth() - 40); H = min(900, self.winfo_screenheight() - 80)
         x = max(0, (self.winfo_screenwidth() - W) // 2); y = max(0, (self.winfo_screenheight() - H) // 2 - 20)
         self.geometry(f"{W}x{H}+{x}+{y}"); self.minsize(1000, 600); self.configure(bg=BG)
         self._style(); self._vars(); self._build(); self.paint_formats()
         if self.s["folder"] and os.path.isdir(self.s["folder"]):
+            self.scanning = True                       # until the first scan reports back
             self.after(50, self.scan)
         self.protocol("WM_DELETE_WINDOW", self.close)
+        self._poll_job = self.after(50, self._poll)
+
+    def destroy(self):
+        try:
+            self.after_cancel(self._poll_job)
+        except Exception:
+            pass
+        super().destroy()
+
+    def _poll(self):
+        """Run what background threads asked for (Tk must only be used from this thread)."""
+        try:
+            for _ in range(200):
+                self._inbox.get_nowait()()
+        except queue.Empty:
+            pass
+        self._poll_job = self.after(50, self._poll)
 
     # ---------- settings
     def _load(self):
@@ -442,6 +524,61 @@ class App(tk.Tk):
             wide.tk.call(wide, "copy", self.img[k], "-to", 0, 0)
             self.img[k] = wide
         st = ttk.Style(self); st.theme_use("clam")
+        R = self.round = {   # name: image   (built once at start-up)
+            "card":      rounded(40, 40, 14, CARD, BG, LINE),
+            "tile":      rounded(32, 32, 10, CARD, CARD, LINE_2),
+            "tile_on":   rounded(32, 32, 10, ACCENT_LT, CARD, ACCENT, 2),
+            "tile_dim":  rounded(32, 32, 10, CARD, CARD, LINE),
+            "panel":     rounded(32, 32, 10, CARD, CARD, LINE),
+            "btn":       rounded(32, 32, 10, ACCENT, CARD),
+            "btn_hover": rounded(32, 32, 10, ACCENT_DK, CARD),
+            "btn_off":   rounded(32, 32, 10, "#B7C0D8", CARD),
+            "ghost":     rounded(32, 32, 8, CARD, CARD, LINE_2),
+            "ghost_hov": rounded(32, 32, 8, BG, CARD, LINE_2),
+            "field":     rounded(32, 32, 8, CARD, CARD, LINE_2),
+            "field_on":  rounded(32, 32, 8, CARD, CARD, ACCENT, 1.5),
+            "field_off": rounded(32, 32, 8, BG, CARD, LINE),
+            "tab":       rounded(24, 24, 8, CARD, CARD),
+            "tab_hover": rounded(24, 24, 8, BG, CARD),
+            "tab_on":    rounded(24, 24, 8, ACCENT_LT, CARD),
+            "trough":    rounded(12, 8, 4, "#E9EBEF", CARD),
+            "bar":       rounded(12, 8, 4, TEAL, "#E9EBEF"),
+            "thumb":     rounded(10, 24, 5, LINE_2, CARD),
+            "thumb_bg":  rounded(10, 24, 5, LINE_2, BG),
+            "thumb_on":  rounded(10, 24, 5, FAINT, CARD),
+        }
+        el = lambda name, img, *states, border=10, **kw: st.element_create(
+            name, "image", R[img], *[(st_, R[i]) for st_, i in states], border=border, sticky="nsew", **kw)
+        el("Fsz.card", "card", border=16)
+        el("Fsz.tile", "tile"); el("Fsz.tile_on", "tile_on"); el("Fsz.tile_dim", "tile_dim"); el("Fsz.panel", "panel")
+        for name in ("Round.TFrame", "Tile.TFrame", "TileOn.TFrame", "TileDim.TFrame", "Panel.TFrame"):
+            elem = {"Round": "Fsz.card", "Tile": "Fsz.tile", "TileOn": "Fsz.tile_on",
+                    "TileDim": "Fsz.tile_dim", "Panel": "Fsz.panel"}[name.split(".")[0]]
+            st.layout(name, [(elem, {"sticky": "nsew"})])
+        el("Fsz.btn", "btn", ("disabled", "btn_off"), ("active", "btn_hover"))
+        el("Fsz.ghost", "ghost", ("active", "ghost_hov"), border=8)
+        for name, elem in (("Accent.TButton", "Fsz.btn"), ("Ghost.TButton", "Fsz.ghost")):
+            st.layout(name, [(elem, {"sticky": "nsew", "children": [("Button.padding", {"sticky": "nsew", "children": [
+                ("Button.label", {"sticky": "nsew"})]})]})])
+        el("Fsz.field", "field", ("disabled", "field_off"), ("focus", "field_on"), border=8)
+        st.layout("TEntry", [("Fsz.field", {"sticky": "nsew", "children": [("Entry.padding", {"sticky": "nsew", "children": [
+            ("Entry.textarea", {"sticky": "nsew"})]})]})])
+        st.layout("TCombobox", [("Fsz.field", {"sticky": "nsew", "children": [
+            ("Combobox.downarrow", {"side": "right", "sticky": "ns"}),
+            ("Combobox.padding", {"sticky": "nsew", "children": [("Combobox.textarea", {"sticky": "nsew"})]})]})])
+        el("Fsz.tab", "tab", ("selected", "tab_on"), ("active", "tab_hover"), border=8)
+        st.layout("TNotebook.Tab", [("Fsz.tab", {"sticky": "nsew", "children": [("Notebook.padding", {"sticky": "nsew",
+            "children": [("Notebook.label", {"sticky": ""})]})]})])
+        st.layout("TNotebook", [("Notebook.client", {"sticky": "nsew"})])
+        el("Fsz.trough", "trough", border=4); el("Fsz.pbar", "bar", border=4)     # Tk sizes the element named *pbar
+        st.layout("Horizontal.TProgressbar", [("Fsz.trough", {"sticky": "nsew", "children": [
+            ("Fsz.pbar", {"side": "left", "sticky": "ns"})]})])
+        el("Fsz.thumb", "thumb", ("active", "thumb_on"), border=5)
+        el("Fsz.thumb_bg", "thumb_bg", border=5)
+        for name, thumb, tc in (("Vertical.TScrollbar", "Fsz.thumb", CARD), ("Page.Vertical.TScrollbar", "Fsz.thumb_bg", BG)):
+            st.layout(name, [("Vertical.Scrollbar.trough", {"sticky": "ns", "children": [
+                (thumb, {"expand": "1", "sticky": "nsew"})]})])
+            st.configure(name, troughcolor=tc, bordercolor=tc, lightcolor=tc, darkcolor=tc, arrowsize=10)
         st.configure(".", background=BG, foreground=TEXT, font=(FONT, 11), bordercolor=LINE_2,
                      lightcolor=LINE_2, darkcolor=LINE_2, focuscolor=ACCENT)
         st.configure("Card.TFrame", background=CARD)
@@ -463,41 +600,30 @@ class App(tk.Tk):
                     ("Checkbutton.label", {"sticky": "nswe"})]})]})])
             st.configure(cls, background=CARD, foreground=TEXT_2, padding=(0, 2))
             st.map(cls, background=[("active", CARD)], foreground=[("disabled", FAINT)])
-        st.configure("TEntry", fieldbackground=CARD, padding=(8, 6), bordercolor=LINE_2,
-                     lightcolor=LINE_2, darkcolor=LINE_2)
-        st.map("TEntry", bordercolor=[("focus", ACCENT)], lightcolor=[("focus", ACCENT)],
-               fieldbackground=[("disabled", BG)], foreground=[("disabled", FAINT)])
-        st.configure("TCombobox", padding=(8, 4), arrowsize=14, fieldbackground=CARD, background=CARD)
+        st.configure("TEntry", fieldbackground=CARD, padding=(4, 0), foreground=TEXT)      # + 8px from the rounded field
+        st.map("TEntry", fieldbackground=[("disabled", BG)], foreground=[("disabled", FAINT)])
+        st.configure("TCombobox", padding=(4, 0), arrowsize=14, fieldbackground=CARD, background=CARD,
+                     bordercolor=CARD, lightcolor=CARD, darkcolor=CARD, arrowcolor=MUTED)
         st.map("TCombobox", fieldbackground=[("readonly", CARD)], selectbackground=[("readonly", CARD)],
-               selectforeground=[("readonly", TEXT)], bordercolor=[("focus", ACCENT)])
-        st.configure("TNotebook", background=CARD, borderwidth=0, tabmargins=(0, 0, 0, 0))
-        st.configure("TNotebook.Tab", padding=(16, 8), background=CARD, foreground=MUTED, borderwidth=0,
-                     lightcolor=CARD, bordercolor=LINE)
-        st.map("TNotebook.Tab", background=[("selected", CARD)], foreground=[("selected", TEXT)],
-               lightcolor=[("selected", ACCENT)], expand=[("selected", (0, 0, 0, 0))])
-        st.configure("Accent.TButton", background=ACCENT, foreground="white", font=(FONT_MED, 11),
-                     padding=(24, 10), borderwidth=0, focuscolor=ACCENT)
-        st.map("Accent.TButton", background=[("disabled", "#B7C0D8"), ("active", ACCENT_DK)],
-               foreground=[("disabled", "white")])
-        st.configure("Ghost.TButton", background=CARD, foreground=TEXT, padding=(12, 6), borderwidth=1,
-                     bordercolor=LINE_2, focuscolor=CARD)
-        st.map("Ghost.TButton", background=[("active", BG)])
+               selectforeground=[("readonly", TEXT)], background=[("active", CARD), ("readonly", CARD)])
+        st.configure("TNotebook", background=CARD, borderwidth=0, tabmargins=(0, 0, 0, 8),
+                     bordercolor=CARD, lightcolor=CARD, darkcolor=CARD)
+        st.configure("TNotebook.Tab", padding=(16, 7), foreground=MUTED, font=(FONT, 10))
+        st.map("TNotebook.Tab", foreground=[("selected", ACCENT)], font=[("selected", (FONT_MED, 10))])
+        st.configure("Accent.TButton", foreground="white", font=(FONT_MED, 11), padding=(28, 10), focuscolor=ACCENT)
+        st.map("Accent.TButton", foreground=[("disabled", "white")])
+        st.configure("Ghost.TButton", foreground=TEXT, padding=(12, 0), focuscolor=CARD)
         st.configure("Link.TButton", background=CARD, foreground=ACCENT, padding=(6, 0), borderwidth=0,
                      font=(FONT, 10), focuscolor=CARD)
         st.map("Link.TButton", background=[("active", CARD)], foreground=[("active", ACCENT_DK)])
         st.configure("Treeview", rowheight=30, fieldbackground=CARD, background=CARD, foreground=TEXT,
                      borderwidth=0, font=(FONT, 10))
         st.map("Treeview", background=[("selected", ACCENT_LT)], foreground=[("selected", TEXT)])
+        st.layout("Treeview", [("Treeview.treearea", {"sticky": "nsew"})])           # the rounded panel is the frame
         st.configure("Treeview.Heading", background=CARD, foreground=MUTED, font=(FONT, 10), relief="flat",
                      borderwidth=0, padding=(4, 6))
         st.map("Treeview.Heading", background=[("active", CARD)])
-        st.configure("Horizontal.TProgressbar", troughcolor="#E9EBEF", background=ACCENT, thickness=4,
-                     borderwidth=0, lightcolor=ACCENT, darkcolor=ACCENT)
-        st.layout("Vertical.TScrollbar", [("Vertical.Scrollbar.trough", {"sticky": "ns", "children": [
-            ("Vertical.Scrollbar.thumb", {"expand": "1", "sticky": "nswe"})]})])        # no arrows
-        st.configure("Vertical.TScrollbar", background=LINE_2, troughcolor=BG, bordercolor=BG, arrowsize=10,
-                     lightcolor=LINE_2, darkcolor=LINE_2, gripcount=0)
-        st.map("Vertical.TScrollbar", background=[("active", FAINT)])
+
 
     def _vars(self):
         S = self.s
@@ -505,7 +631,8 @@ class App(tk.Tk):
                   for k in DEFAULTS if k != "unticked"}
         for k in ("prefix", "suffix", "add_date", "package_layout", "folder_layout", "archive", "readme"):
             self.v[k].trace_add("write", lambda *_: self.preview())
-        self.v["mode"].trace_add("write", lambda *_: self.scan())     # subfolder mode changes what is scanned
+        self._deep = self.s["recursive"] or self.s["mode"] == "subfolders"
+        self.v["mode"].trace_add("write", lambda *_: self._mode_changed())
         for var in self.v.values():
             var.trace_add("write", lambda *_: self._save_soon())
         for k in ("recursive", "include_zips"):
@@ -519,18 +646,18 @@ class App(tk.Tk):
 
     # ---------- layout helpers
     def card(self, parent, step, title, icon=None, sub=None):
-        outer = tk.Frame(parent, bg=LINE, padx=1, pady=1)
-        f = ttk.Frame(outer, style="Card.TFrame", padding=(16, 12))
+        outer = ttk.Frame(parent, style="Round.TFrame", padding=(18, 12))
+        f = ttk.Frame(outer, style="Card.TFrame")
         f.pack(fill="both", expand=True)
         head = ttk.Frame(f, style="Card.TFrame"); head.pack(fill="x")
         if icon:
-            tk.Label(head, image=self.img[icon], bg=CARD, width=20, anchor="w").pack(side="left", padx=(0, 8))
+            tk.Label(head, image=self.img[icon], bg=CARD).pack(side="left", padx=(0, 10))
         ttk.Label(head, text=title, style="H.TLabel").pack(side="left")
         if step:
             ttk.Label(head, text=step, style="Step.TLabel").pack(side="left", padx=(8, 0), pady=(2, 0))
         if sub:
-            ttk.Label(f, text=sub, style="Muted.TLabel").pack(anchor="w", padx=(28 if icon else 0, 0), pady=(2, 0))
-        body = ttk.Frame(f, style="Card.TFrame"); body.pack(fill="both", expand=True, pady=(12, 0))
+            ttk.Label(f, text=sub, style="Muted.TLabel").pack(anchor="w", padx=(38 if icon else 0, 0), pady=(2, 0))
+        body = ttk.Frame(f, style="Card.TFrame"); body.pack(fill="both", expand=True, pady=(10, 0))
         return outer, body, head
 
     def _build(self):
@@ -555,31 +682,31 @@ class App(tk.Tk):
         e = ttk.Entry(row, textvariable=self.v["folder"]); e.pack(side="left", fill="x", expand=True)
         e.bind("<Return>", lambda _: self.scan())
         ttk.Button(row, text="Browse", style="Ghost.TButton", command=self.browse).pack(side="left", padx=(8, 0))
-        opt = ttk.Frame(b, style="Card.TFrame"); opt.pack(fill="x", pady=(12, 0))
+        opt = ttk.Frame(b, style="Card.TFrame"); opt.pack(fill="x", pady=(10, 0))
         ttk.Checkbutton(opt, text="Include subfolders", variable=self.v["recursive"]).pack(side="left")
         ttk.Checkbutton(opt, text="Include existing archives (.zip, .rar …)", variable=self.v["include_zips"]).pack(side="left", padx=24)
 
         # 2 types
-        c, b, head = self.card(left, "Step 2", "File types", "files"); c.pack(fill="x", pady=(12, 0))
+        c, b, head = self.card(left, "Step 2", "File types", "files"); c.pack(fill="x", pady=(10, 0))
         ttk.Button(head, text="None", style="Link.TButton", command=lambda: self.tick_all(False)).pack(side="right")
         ttk.Button(head, text="All", style="Link.TButton", command=lambda: self.tick_all(True)).pack(side="right")
         self.types = ttk.Frame(b, style="Card.TFrame"); self.types.pack(fill="x")
         ttk.Label(self.types, text="Choose a folder to see its file types", style="Muted.TLabel").pack(anchor="w")
 
         # 4 mode
-        c, b, _ = self.card(left, "Step 4", "How to pack them", "grid"); c.pack(fill="x", pady=(12, 0))
+        c, b, _ = self.card(left, "Step 4", "How to pack them", "grid"); c.pack(fill="x", pady=(10, 0))
         mode_card = c
         grid = tk.Frame(b, bg=CARD); grid.pack(fill="x")
         self.mode_tiles = {}
         for i, (key, title, desc) in enumerate(MODES):
-            t = tk.Frame(grid, bg=CARD, highlightthickness=1, highlightbackground=LINE_2, cursor="hand2")
+            t = ttk.Frame(grid, style="Tile.TFrame", padding=2, cursor="hand2")
             t.grid(row=i // 3, column=i % 3, sticky="nsew", padx=(0 if i % 3 == 0 else 8, 0), pady=(0, 8))
             grid.columnconfigure(i % 3, weight=1, uniform="m")
             l1 = tk.Label(t, text=title, bg=CARD, fg=TEXT, font=(FONT_MED, 11), anchor="w")
             l2 = tk.Label(t, text=desc.replace(chr(10), " "), bg=CARD, fg=MUTED, font=(FONT, 10), justify="left",
                           anchor="nw", wraplength=190)
             l1.template, l2.template = title, desc.replace(chr(10), " ")
-            l1.pack(fill="x", padx=12, pady=(12, 0)); l2.pack(fill="both", expand=True, padx=12, pady=(4, 12))
+            l1.pack(fill="x", padx=12, pady=(10, 0)); l2.pack(fill="both", expand=True, padx=12, pady=(2, 10))
             t.bind("<Configure>", lambda e, lab=l2: lab.configure(wraplength=max(80, e.width - 26)))
             for w in (t, l1, l2):
                 w.bind("<Button-1>", lambda _e, k=key: self.v["mode"].set(k))
@@ -589,20 +716,20 @@ class App(tk.Tk):
         self.v["mode"].trace_add("write", lambda *_: self.paint_modes())
 
         # 3 archive format (shown above the modes, whose names follow it)
-        c, b, head = self.card(left, "Step 3", "Save as", "archive"); c.pack(fill="x", pady=(12, 0), before=mode_card)
+        c, b, head = self.card(left, "Step 3", "Save as", "archive"); c.pack(fill="x", pady=(10, 0), before=mode_card)
         self.fmt_hint = ttk.Label(head, text="", style="Muted.TLabel")
         self.fmt_hint.pack(side="right")
         grid = tk.Frame(b, bg=CARD); grid.pack(fill="x")
         self.fmt_tiles = {}
         for i, fmt in enumerate(FORMATS):
             ok = format_ok(fmt)
-            t = tk.Frame(grid, bg=CARD, highlightthickness=1, highlightbackground=LINE_2,
-                         cursor="hand2" if ok else "arrow")
+            t = ttk.Frame(grid, style="Tile.TFrame" if ok else "TileDim.TFrame", padding=2,
+                          cursor="hand2" if ok else "arrow")
             t.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 8, 0))
             grid.columnconfigure(i, weight=1, uniform="f")
             l1 = tk.Label(t, text=fmt, bg=CARD, fg=TEXT if ok else FAINT, font=(FONT_MED, 11))
             l2 = tk.Label(t, text=FORMAT_INFO[fmt] if ok else MISSING_INFO[fmt], bg=CARD,
-                          fg=MUTED if ok else FAINT, font=(FONT, 9))
+                          fg=MUTED if ok else AMBER, font=(FONT, 9))
             l1.pack(padx=4, pady=(8, 0)); l2.pack(padx=4, pady=(0, 8))
             if ok:
                 for w in (t, l1, l2):
@@ -611,7 +738,7 @@ class App(tk.Tk):
         self.v["archive"].trace_add("write", lambda *_: self.paint_formats())
 
         # 5 options (tabs)
-        c, b, _ = self.card(right, "Step 5", "Options", "sliders"); c.pack(side="bottom", fill="x", pady=(12, 0))
+        c, b, _ = self.card(right, "Step 5", "Options", "sliders"); c.pack(side="bottom", fill="x", pady=(10, 0))
         nb = ttk.Notebook(b); nb.pack(fill="both", expand=True)
         nb.add(self.tab_naming(nb), text="Naming")
         nb.add(self.tab_output(nb), text="Output")
@@ -621,7 +748,7 @@ class App(tk.Tk):
         c, b, head = self.card(right, None, "Preview", "list"); c.pack(fill="both", expand=True)
         ttk.Button(head, text="Expand all", style="Link.TButton", command=lambda: self.expand(True)).pack(side="right")
         ttk.Button(head, text="Collapse", style="Link.TButton", command=lambda: self.expand(False)).pack(side="right")
-        tv = ttk.Frame(b, style="Card.TFrame"); tv.pack(fill="both", expand=True)
+        tv = ttk.Frame(b, style="Panel.TFrame", padding=(6, 4, 4, 4)); tv.pack(fill="both", expand=True)
         self.tree = ttk.Treeview(tv, columns=("type", "n", "size"), show="tree headings", height=4)
         for c, t in (("#0", "Output"), ("type", "Type"), ("n", "Files"), ("size", "Size")):
             self.tree.heading(c, text=t, anchor="w" if c == "#0" else ("e" if c == "size" else "center"))
@@ -641,7 +768,7 @@ class App(tk.Tk):
         """Left column inside a canvas: scrolls only when the window is too short for it."""
         wrap = tk.Frame(main, bg=BG); wrap.grid(row=0, column=0, sticky="nsew", padx=(0, 16))
         cv = tk.Canvas(wrap, bg=BG, highlightthickness=0, bd=0)
-        sb = ttk.Scrollbar(wrap, orient="vertical", command=cv.yview)
+        sb = ttk.Scrollbar(wrap, orient="vertical", command=cv.yview, style="Page.Vertical.TScrollbar")
         inner = tk.Frame(cv, bg=BG)
         win = cv.create_window(0, 0, window=inner, anchor="nw")
         cv.configure(yscrollcommand=sb.set)
@@ -675,7 +802,7 @@ class App(tk.Tk):
         self.status = tk.Label(stat, text="Ready", bg=CARD, fg=MUTED, font=(FONT, 10), anchor="w")
         self.status.pack(fill="x")
         self.prog = ttk.Progressbar(stat, style="Horizontal.TProgressbar", maximum=1.0)
-        self.prog.pack(fill="x", pady=(4, 0), padx=(0, 20))
+        self._prog_pack = dict(fill="x", pady=(6, 0), padx=(0, 24))           # shown once a run starts
 
     def _row(self, parent, label, widget_fn, hint=None):
         r = ttk.Frame(parent, style="Card.TFrame"); r.pack(fill="x", pady=4)
@@ -702,8 +829,8 @@ class App(tk.Tk):
         f = ttk.Frame(nb, style="Card.TFrame", padding=(4, 12, 4, 4))
         r = ttk.Frame(f, style="Card.TFrame"); r.pack(fill="x", pady=4)
         ttk.Label(r, text="Save to", style="Card.TLabel", width=15).pack(side="left")
-        ttk.Radiobutton(r, text="_Packaged in the source folder", value="inside", variable=self.v["out_mode"]).pack(side="left")
-        ttk.Radiobutton(r, text="Somewhere else", value="custom", variable=self.v["out_mode"]).pack(side="left", padx=12)
+        ttk.Radiobutton(r, text="_Packaged folder", value="inside", variable=self.v["out_mode"]).pack(side="left")
+        ttk.Radiobutton(r, text="Other folder", value="custom", variable=self.v["out_mode"]).pack(side="left", padx=12)
         r = ttk.Frame(f, style="Card.TFrame"); r.pack(fill="x", pady=4)
         ttk.Label(r, text="", style="Card.TLabel", width=15).pack(side="left")
         ttk.Entry(r, textvariable=self.v["out_custom"]).pack(side="left", fill="x", expand=True)
@@ -730,7 +857,7 @@ class App(tk.Tk):
         for k, (t, l1, l2) in self.mode_tiles.items():
             on = k == cur
             bg = ACCENT_LT if on else CARD
-            t.configure(bg=bg, highlightbackground=ACCENT if on else LINE_2, highlightthickness=2 if on else 1)
+            t.configure(style="TileOn.TFrame" if on else "Tile.TFrame")
             l1.configure(bg=bg, fg=ACCENT if on else TEXT); l2.configure(bg=bg)
         # options that only matter for this mode live next to it
         for w in self.mode_opts.winfo_children():
@@ -770,7 +897,7 @@ class App(tk.Tk):
         for k, (t, l1, l2, ok) in self.fmt_tiles.items():
             on = k == cur and used
             bg = ACCENT_LT if on else CARD
-            t.configure(bg=bg, highlightbackground=ACCENT if on else LINE_2, highlightthickness=2 if on else 1)
+            t.configure(style="TileOn.TFrame" if on else ("Tile.TFrame" if ok and used else "TileDim.TFrame"))
             l1.configure(bg=bg, fg=ACCENT if on else (TEXT if ok and used else FAINT)); l2.configure(bg=bg)
 
     def browse(self):
@@ -786,21 +913,61 @@ class App(tk.Tk):
     def tick_all(self, val):
         for v in self.ext_vars.values():
             v.set(val)
-        self.preview()
 
     def expand(self, val):
         for i in self.tree.get_children():
             self.tree.item(i, open=val)
 
+    def _mode_changed(self):
+        """Rescan only when the mode changes whether subfolders are read; otherwise just re-plan."""
+        deep = self.v["recursive"].get() or self.v["mode"].get() == "subfolders"
+        if deep != self._deep:
+            self.scan()
+        else:
+            self.preview()
+
+    def size_of(self, p):
+        if p not in self.sizes:
+            try:
+                self.sizes[p] = os.path.getsize(p)
+            except OSError:
+                self.sizes[p] = 0
+        return self.sizes[p]
+
     def scan(self):
+        """Read the folder in the background so the window never freezes, even on big folders."""
         self._pull()
+        self._deep = self.s["recursive"] or self.s["mode"] == "subfolders"
         d = self.s["folder"].strip().strip('"')
+        self._scan_token += 1; token = self._scan_token
         for w in self.types.winfo_children():
             w.destroy()
         if not os.path.isdir(d):
             ttk.Label(self.types, text="Choose a folder to see its file types", style="Muted.TLabel").pack(anchor="w")
-            self.files = []; self.preview(); return
-        self.files = self.pk.scan(d)
+            self.files, self.scanning = [], False; self.preview_now(); return
+        self.scanning = True
+        ttk.Label(self.types, text="Scanning…", style="Muted.TLabel").pack(anchor="w")
+        self.btn.configure(state="disabled")
+        job = Packager(json.loads(json.dumps(self.s)))
+
+        def work():
+            try:
+                files = job.scan(d, cancelled=lambda: token != self._scan_token)
+                res = (files, job.sizes, job.truncated, None)
+            except Exception as ex:
+                res = ([], {}, False, ex)
+            self._inbox.put(lambda: self._scan_done(token, d, *res))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _scan_done(self, token, d, files, sizes, truncated, err):
+        if token != self._scan_token:      # a newer scan started; ignore this one
+            return
+        self.scanning = False
+        self.files, self.sizes = files, sizes
+        for w in self.types.winfo_children():
+            w.destroy()
+        if err:
+            ttk.Label(self.types, text=f"Could not read this folder: {err}", style="Muted.TLabel").pack(anchor="w")
         counts = {}
         for p in self.files:
             counts[ext_of(p)] = counts.get(ext_of(p), 0) + 1
@@ -816,14 +983,26 @@ class App(tk.Tk):
             v.trace_add("write", lambda *_: (self.preview(), self._save_soon()))
             self.ext_vars[k] = v
             ttk.Checkbutton(row, text=f"{k}  {n}", variable=v).pack(side="left", padx=(0, 20))
-        if not self.v["prefix"].get().strip():
+        if truncated:
+            ttk.Label(self.types, text=f"Stopped at {MAX_FILES:,} files – choose a smaller folder",
+                      style="Muted.TLabel", foreground=AMBER).pack(anchor="w", pady=(4, 0))
+        if not self.v["prefix"].get().strip() and self.files:
             self.v["prefix"].set(common_prefix([p for p in self.files if self.ext_vars[ext_of(p)].get()] or self.files))
-        self.preview()
+        self.preview_now()
 
     def selected(self):
         return [p for p in self.files if self.ext_vars.get(ext_of(p)) is not None and self.ext_vars[ext_of(p)].get()]
 
     def preview(self):
+        """Redraw shortly after the last change, so typing a prefix never stalls the window."""
+        if not hasattr(self, "tree"):
+            return
+        if self._preview_job:
+            self.after_cancel(self._preview_job)
+        self._preview_job = self.after(120, self.preview_now)
+
+    def preview_now(self):
+        self._preview_job = None
         if not hasattr(self, "tree"):
             return
         self._pull()
@@ -840,30 +1019,36 @@ class App(tk.Tk):
                                        else f"{fmt} {FORMATS[fmt][2]} – not installed"),
                                  foreground=MUTED if ok or folders else ERR)
         tot = 0
-        for kind, name, members in items:
-            size = sum(os.path.getsize(s) for s, _ in members); tot += size
+        for i, (kind, name, members) in enumerate(items):
+            size = sum(self.size_of(src) for src, _ in members); tot += size
+            if i >= MAX_ROWS:
+                continue                       # counted in the total, not drawn
             node = self.tree.insert("", "end", text=name, values=(fmt if kind == "zip" else "Folder", len(members), human(size)),
                                     open=len(items) <= 2, tags=("out",))
-            for src, inner in members:
-                self.tree.insert(node, "end", text=inner, values=(ext_of(src), "", human(os.path.getsize(src))), tags=("file",))
+            for src, inner in members[:MAX_ROWS]:
+                self.tree.insert(node, "end", text=inner, values=(ext_of(src), "", human(self.size_of(src))), tags=("file",))
+            if len(members) > MAX_ROWS:
+                self.tree.insert(node, "end", text=f"… and {len(members) - MAX_ROWS:,} more", values=("", "", ""), tags=("file",))
             if kind == "zip" and self.s["readme"]:
                 self.tree.insert(node, "end", text="README.txt", values=("TXT", "", "auto"), tags=("file",))
+        if len(items) > MAX_ROWS:
+            self.tree.insert("", "end", text=f"… and {len(items) - MAX_ROWS:,} more", values=("", "", ""), tags=("file",))
         if not files:
             self.summary.config(text="Nothing selected")
         else:
             where = self.pk.out_dir(folder)
-            self.summary.config(text=f"{len(files)} files, {human(tot)}  →  {len(items)} "
+            self.summary.config(text=f"{len(files):,} files, {human(tot)}  →  {len(items)} "
                                      f"{'folder' if folders else 'archive'}{'s' * (len(items) != 1)}\nSaved to  {where}")
         needs_archive = any(k == "zip" for k, _, _ in items)
         if needs_archive and not ok:
             self.summary.config(text=f"{fmt} is not installed – pick another format in step 3")
-        if self.busy:
+        if self.busy or self.scanning:
             return
         n = len(items)
         if folders:
-            label = f"Sort {len(files)} file{'s' * (len(files) != 1)}" if files else "Sort files"
+            label = f"Sort {len(files):,} file{'s' * (len(files) != 1)}" if files else "Sort files"
         else:
-            label = f"Create {n} {fmt} file{'s' * (n != 1)}" if n else "Create"
+            label = f"Create {n:,} {fmt} file{'s' * (n != 1)}" if n else "Create"
         self.btn.configure(text=label,
                            state="normal" if items and (ok or not needs_archive) else "disabled")
         if not items and files and self.s["mode"] == "subfolders":
@@ -871,7 +1056,7 @@ class App(tk.Tk):
 
     def run(self):
         files = self.selected()
-        if not files or self.busy:
+        if not files or self.busy or self.scanning:
             return
         self._pull()
         folder = self.s["folder"].strip().strip('"')
@@ -880,9 +1065,11 @@ class App(tk.Tk):
                 return
         self.busy = True; self.btn.configure(state="disabled", text="Working…")
         self.prog["value"] = 0
+        if not self.prog.winfo_ismapped():
+            self.prog.pack(**self._prog_pack)
 
         def progress(frac, name):
-            self.after(0, lambda: (self.prog.configure(value=frac), self.status.config(text=f"Adding  {name}", fg=MUTED)))
+            self._inbox.put(lambda: (self.prog.configure(value=frac), self.status.config(text=f"Adding  {name}", fg=MUTED)))
 
         job = Packager(json.loads(json.dumps(self.s)))     # snapshot: later clicks don't change this run
 
@@ -891,7 +1078,7 @@ class App(tk.Tk):
                 res = job.run(folder, files, progress); err = None
             except Exception as ex:
                 res, err = None, ex
-            self.after(0, lambda: self.finish(res, err))
+            self._inbox.put(lambda: self.finish(res, err))
         threading.Thread(target=work, daemon=True).start()
 
     def finish(self, res, err):
