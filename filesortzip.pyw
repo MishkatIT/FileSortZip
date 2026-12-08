@@ -134,7 +134,11 @@ ICONS = {   # 28px section badges + 16px check/radio marks, PNG base64 (drawn fo
     "radio_off": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACf0lEQVR42oVTTU9TURScc99HbV9LK6JgNbowho1JxTRBUMGoCxMXbgx/wo0xIXGjf8AFib/AjYnp0p1xoREIhVQCDbQExBQEKUGxtH3t633v3eOCFpuIcJY3M5O5c84Q2iaVYm1khHwAWFz8dvFnZa83ZFpsCLGVSFzKEZFiZgIAImIAoBaZmYmIeDI9dwdCjBJowDSNqCBCoyEdX3EexK9u9idet+NBREilUhoAfJ6aHZvNLvNmcZfLFZsbUioppapUa7y9U+L8yneenJ5/v7Cw3nkgwswaEfmfJr6Mxc/Fn/SciviRiAUAos0hA2ApXX9rZ88oFNanu2KBoVwu5wMAJtLzt2azK1y1a5KZlVKKlVLcGrX/yMzMnuc3Vte2+eN45hkACGYW0nVfnO3ughUKiubfQHQQD2g/NDAzNE0YndGQEoKeTk1lu0U6PXfB0LSBsBXgpu3/TlOUwtYJxGKx0w2Wd4VUfm8wFAyZpt7E0FEaYAZ0XeewFWLfVwnBSgkhxLHEw9wwkRCmFthw6k7Ddb3WPRxDBJRSVKs7ZBAVhGm6S05DLts1CQDqaPsMAFy1HSqVSg7p+geRTCZd0ujl7u8KuZ7nt9I+nEwA4O1V6uRK781Q/9VlLZVKaQ/u38vmlr7e0PTA5YgVkEKIgyPiv2tkInibxV/G2vrmjhmJPjp/5mSdWuWYyec7ZVm+i/f0DEY7gugIB5VhGAwAnu+TbddFuepg40ex6Lrew+HBvhlmFtRejEwmYzieMSoEPbasUDxsWSACanUH5bJte77/lqX7fHg4ucXMgojUP20EgGx2tdtxndt2vdFn6BrrhlYAYfz6tSu5JlYQkQKAP769azcMcbmKAAAAAElFTkSuQmCC",
     "radio_on": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAADMElEQVR42o2TX0xTdxzFz/d3y73XVpl0MIcTNbJZAkbBLVkgaxyCzgyVxKXgzHggZDxsiTExRl7MDVm2V5NlCzJc3CA417IHqE6HTjNhkWhl7sUuDTGolcuA8e+W0t62v+8eGIrby05y3s45T59DWCGfz68EAnUZADj00cVN0T+nPCRUztY0s7/r0H0ikgDTUpoYAOhZnQkgLvd17p6eSZxI2qlyTXO8ABBSqVSCSAm7s7XPQ72N3/CK/NKAz68gUJcp3d9x2orjWFlJPirffBnbPS+xQyFERmfo1+Fx3AyZEJzs37Bh7fv9X9dNA0zw+fwKAGx/t/30jtrv+MuuUDqdTqeZWfIzSWbOXP5lxPYe6eHivW1DPsOv4p8uKuq7vIW7O7j9/LC9XAz8GObGk33ceLKPA5fDT5fu/P4kua2mm0v3d7QAgGIYhhgKK2fLSgq2fHr8LUjJ4pMvBvBZ2yDMiRgejc0jeD2CWDyFitcLUJCfLaamLR66Fy31Vn/QKe6NFm1Mpbh8T8V6dihC9F6LoOP735CftxprXCrWuFTk563GVxeGEfw5AmZQza7N0PVVeeNTC1VizFr06LrmLHktFwDo0o0ROHUVGcnP2amruHRjBERA4UY357ldbC2mdgiWLIiI1CwF/1cOh4CiCEiGEGudWjSRtJMjD2fAAGoqCxFP2FAEPed4wkZN5atgZjw252h6Nk6rNMeo8O0q+kMgE7kZMkGAPFjtQfPhnTAnY7AWbFgLNszJGJoP78TB6q0gIh4IRWl+PpbIzdGuAgDeqD3XULTvW742+MBmZpZScs+VMDe1BLmpJcg/XAmzlEtYjE9adnm9n4vfOXMWyxQazKJ4b9tV75EevjX8OPkviJ7C9Ghs1q4/dpG3Vp2ZONB0fh1gCFo+R1VDp9ucTPYJh7PivT2bsM+7WXq2vMhCEB4+maPBu1HRHXyAqb9mx905VDsU+PA2DBa08kjNze1ZITPrxKyV/FjT1PW5bheEIMzMLcKy4gsuZ9aFV9z6qZ+6G0wYhkBrq/zPGwHgwNHedRNR6+15yyqDUFjX1dEctzJw/VzDfQCAwQKtJAHgbzpxtShDY1yPAAAAAElFTkSuQmCC",
     "check_dis": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABgklEQVR42s2TwU5TQRSG///MXC+lC4JuiKG3aSpxg0s3vgYb9sYVvsPtO/gQmsZ3YGdMJCHBBYkpCxqxCylSoLTce2d+F6ipQCLKxi85mdX3n8mZOZREkgKAwWC4Gk0Px2djgSBmkVe9nkLg2fLSg/cAlOe5+U6nw36/vxiZvipjWDNYWqvNX7EBAYhRkGL8PDh8d1FNNtqNxg5B4FNv/3Wrla2fjk7lnP0SZvkZKElprW4HB1/2EgtPubvXfzLn/fb9xQU5Rydda/57EIkQQlUG+MOjo5dmCo17SeIE/VH+cQOYGc1MIFtGWin8E6RU2rVp/2WI4Y78DwGC7uDLaHQ3/JtbyQSdgfEkxkgCkbz1gwgSRZ3Yo2Zzazqdfkjn5l2MsSQRgJuLl2clmD8eHY9rHm+MZOHI51+H33aLSklRyZVBrgy4UnJFkCsq+fH5ZFiW4UWWZT2f57m129nHzc3tZyuPl9djVHNyMZ3dn0uikKSpEudGo/PJ29WVrNftdt13GETFKMzpq04AAAAASUVORK5CYII=",
-    "mark": "iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAFHUlEQVR42pWWzW9dZxHGf/N+nHPu9b2Oi0Ndu5VjXBKRuDUCla/yEVYIpIgKQVggof4BVAjxoQqkygofCyoELLqNkAoSQmHDphILBKkQCiCUJk3dqiFOiJv4Ok3sxPb1vfec932HxbmObVZkNmekM3qeMzPPzByhNgF06DP+vZ9OZYNtxwOYy5th+cXnV5D7OAKoDB0AHv7GD78pYp9F4wxJH4gAIwFjr0tKL3cOhl9y6lQCRFhYMCzOycR7Fn/nmu0vp7IPMaJ7mI2AKKT7YAYA1QS6m7pYi8kKYq/7h85E/AqQLGfP6uTTc8+5Rvs7aWuzJCRBFZMSNikhKluV0sUCQoyJ0O0SBiWCxaGYNGQPSXXQr1yzPddaLzc2f37qb3J8YcFdvi6vifNHNQxAjDHAQIUSmPSG44+OM/PuNT58b5n++Hv51YdOUvYHXLnwd1Y3Is4qhVVSnUoS5yFU/z6wpU+6K1erCcE/JhoMKmpQBioctiUvZLd4MnZ5eL3AHxwjPPVpwtISHJ3kzanH+dGhP7N58wIvnJ/nrfWsJgGRqhLVNLXW9pMuBHHeYFTBKFigp4aP2W0+P2ZZnD9BNTXFCIFG1SNeep25Gxe5MjHDauuTfOHIm3zmnTXOrz7GSF7Wuql7ZiQGb5qVU4l1HSUqmpRGSrxWZtxMnioEwvo6NnXR/7xN1llm9fot3iktbb1LueX5Z6dFQYQIEhUZYknl1ABIAon1kwhFSlyLBe9udGEwIALpjbdIV68R2geYvnWZxkA5pJfYvLfG5bttmkQ0/g8WUGs9guwZNSdwu1IuNgu+fv5P3O2ViLEkn6PWcmCtw+id22hjhH91WtzeECaaSoiyf2ztkECSIqKgiqoSkzLWaLBoRgntQGhZrCpWICAUvQ2m71whva/BxbVxxoqMWA0AQUSGBEoe+sjsiYVptemSiGkbkm4Ponz/ax/hi0/P0h9UjFklqVLknr+ee5sj75/k4EMj9NRifWKrF8mynFfOLfHj3/yDIreqiKBp24jO1xkExZj663MRPnH0EcZHC7oDhw7zjd4xc2yGxaurfHZmEtsbIAijLWjmjo8fm6SwBoJiRNBhP2uCOFwLWvuuOEA+OgH9EmuEpAmf5Vx4vcMHn/gArfY4eR4RgahKnnvcHUViXX8R7u8VQ59dWQ0l5l2GyzK8z3A+w/sC5xyHDx9i+cYa1hc474fv6pjMZ/txou6qSFK9zNDaV91tuCqklBCbce36Ko9MPIQIpKQYM4ylnh+JQxENM9AKTMGubnc0vHsZarPWsrW5zW/P/IXTL/+RzY0uzhmG2PdtH85OibS7JWZPamZnY6U6g5QS1llWO2u0W01iTKx01jDOopqGMfXONrq/1FmK4oLmwUXSjnzLMiGAsRmZTxhbq2h2dpInjk2TUuLw41PIsLkpKsZmCBAGCe/qW4GSotXgRqvbt3oyftNY00YjqYzy0ulX+e5znyOzUg8gggg8c+JTCLCyeq8uTz1PVEl56fSrhH4gb3oF0ZR0Jba2VwRg7qM/+JbPRn5RlZuliLhev5Jmw5NnHt1T5BjTsCdmt+4IgzKw3StpFF5VtfJZO6/C9vNvnPvJiwIL5vhxzJ1u+XvvW8/E2ENESbGe4P/vHAvGCqqCtQ1C6L4Su/5Li4uEPUd/QeafCt+WxLOqaRoe8OgjATHLIvLrI7PzPztz5qtxR7H7fltOnjxpl5aOPQrBPwh8SoTRUXfj7NlTYS/mfwFo17jm5r0xpwAAAABJRU5ErkJggg==",
+}
+WINDOW_ICONS = {   # exact-size window/taskbar icons on a 4px grid, PNG base64
+    16: "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABYklEQVR42pWTMWtUQRRGzzczb30KVmqlxUJiE6ysUmkIpLJMI5jOIl1IaRGwsbISSaGdpfgDbBZCREuxElJokSKdYpPwdt03c69VhKwvcd+BaS7fwJnvMgK4vrlzO6b6BW4rmF0GRDdOCGMU9kuebP98/eybbj1+ulhCHGkwGPrvCc7FCNClGp9OD6OVtWTGbkyDoZ00rYIqMQcnTRvrK0PL492k1lc9Ny5UYfDleP9M9u7VlS6PypvG5aymYFQ4oG75++ubAHx892q2DSGqpOzzSHOw8QGApTf3zsxTyPRiNp9U/N+aL9rCTF4LD3Yc4OvbrV4mdx6+PMdgTk7vpZD9/97nduEkFcD7Wyg7CJKyt4LUVyMUd4cc1Ppeou79hkQttb6npeUni8HCKMTBsJTJ3016xyc6ncVYY2V6aMHW4o+jT7+u3Vh+H9GCjJsykgzJoOO4XGOZj3LbPjr4/Pz7H34rkin/g0VLAAAAAElFTkSuQmCC",
+    24: "iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAABwUlEQVR42rVWPWtUQRQ9584skfyAxY/OdhVUNggGNoWtf8BOxcJtBEmjIbCxiTZpbJLGOuC/2JUIslsIupU/QFn7RfLe3GMRd3liHtnkvT0wcGHmnjvn3BlmiBMQgC53X6+J2AW0ASkCJBaCBDIH2Kew9XO/N5xxEr2eNSe4EcKlfeXZXQIm9wWJ/wXNJMAZG59T+t2dNPGNAHDl2ZsjZdM2YY3Fd12uRvCMjdXRj4NX67z6ZPs2EEeQCKIi+awGBFJA3o7IsMdIwlUP+aynRijHXjRZB1mqk/wEKZGwTqQQoP/nR9P+qXkvHh3O448fDs7SESJTBR/87DWRSRcvsEBuhF9cwfjxYB633ndOL2BeT0/LeMotsnrs4vUH2/OZ8eHzWtS0Hr6r36IyuyIqnKLyS6ZCD5agoMgZbQkKipyV7kEpigqYI8EQlmKRIxnlg+BUnVZZEoJTlA8Mrk3kLiTUVyFByF1wbRIAbt7bOfJ82gat8fexrvieeWZxdfT10856QK9nze/Hw8CVO0x+jTDSRQo494CJDjdbGUrH3cnT+79Y/La0br1cC8Zdd2yQiudQI4m5GfrJtTX+8nb+bfkDdSHLyxk+kT0AAAAASUVORK5CYII=",
+    32: "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAChklEQVR42s2XO2gUYRSFz7n/zEbjphPZCFqkzAoqKmIjQirBQpAUdj6CIAHFQkkhuHZRqwg+ilhKQBCsxRRqJSpYmMXaFAbSaRJ1Zv57LDZI4mtZnF29MAw/M9zHuWcGPqIVXL2rdvbqPtHGAB8BsB1SsuZ5pyGQBYD3gM1SPr1w58rLtfUIgJCARoO1BZtECOdpoaJYQB5RRtACGBLIY4YYpxZqPoFGQyBBjI4GDA+r9sEe2sZNR31lCYAiQPuLyX9WAnKAwfqr8M/LjxYG/RiaTQY0m6oNHboW+quntfwxo2AUjQIpoKSLrZwSsq952DhQ37SY9S/dv/2YW09d3g2kr0AJLgNLm/p3WghGh0gg35ug4Lj1pebZlwiSELodROGwygbzr8V4AnFEeSGK1oPi322pvBDEkcSEbSgKordBeAEC2xIK4U+Tv1p5+sdMF07MrDs/f3C3kzZCAi/dZB29m7DkBjrNl9BVcgOd5St9BXMnn6071+8dbKdAl+3u7Vag7n787fK3V8C6qwCHjlxe1+LczLmuKlI/frO3HminSNc90M4T5f8J24Xjf1uB93gFP9T79wpAPfaAflxBRAQR/okCQjS65k0UXeqFH+gCXVqtOW+UZg0JEeG98AMdQIQbElKaNUm3VOROEfAeOMIhilCRu6RbBIDh/RPX07R6scg+ZSDTEonoF1SgPKkMVPJ86UbzxeSlgNHRsHhg8Mnmd593pmm1rpgTrkiAFEuiIwkOJ2hpWg1FtvyoebjvDLZssRacQgAa3LEnmzRaC049QioJThlAC5DHzOVTb19XJoCGsAbDvuNyfdfEvhDCmHwVz/GXeI4WntNsNsY4Pfdmch2efwPopllCRBT3lAAAAABJRU5ErkJggg==",
 }
 
 
@@ -445,16 +449,24 @@ class App(tk.Tk):
         self.pk = Packager(self.s)
         self.files, self.ext_vars, self.busy = [], {}, False
         self.sizes, self.scanning, self._scan_token, self._preview_job = {}, False, 0, None
+        self._type_counts, self._tree_sig, self._opts_mode, self._folder_job = None, None, None, None
         self._inbox = queue.Queue()            # worker threads post here; only the window thread touches widgets
         self.title(APP)
         try:
             self.iconbitmap(default=os.path.join(HERE, "filesortzip.ico"))     # this and every dialog
         except Exception:
             pass
+        try:   # exact-size pixel-drawn icons, so the taskbar never shows a scaled, blurry one
+            self._win_icons = [tk.PhotoImage(data=v) for v in WINDOW_ICONS.values()]
+            self.iconphoto(True, *self._win_icons)
+        except Exception:
+            pass
         W = min(1240, self.winfo_screenwidth() - 40); H = min(900, self.winfo_screenheight() - 80)
         x = max(0, (self.winfo_screenwidth() - W) // 2); y = max(0, (self.winfo_screenheight() - H) // 2 - 20)
         self.geometry(f"{W}x{H}+{x}+{y}"); self.minsize(1000, 600); self.configure(bg=BG)
+        self.withdraw()                                  # build off-screen, show once fully laid out
         self._style(); self._vars(); self._build(); self.paint_formats()
+        self.update_idletasks(); self.deiconify()
         if self.s["folder"] and os.path.isdir(self.s["folder"]):
             self.scanning = True                       # until the first scan reports back
             self.after(50, self.scan)
@@ -519,6 +531,7 @@ class App(tk.Tk):
     # ---------- style
     def _style(self):
         self.img = {k: tk.PhotoImage(data=v) for k, v in ICONS.items()}
+        self.img["mark"] = tk.PhotoImage(data=WINDOW_ICONS[24])         # crisp 24px logo in the header
         for k in ("check_off", "check_on", "check_dis", "radio_off", "radio_on"):     # 16px mark + 8px gap
             wide = tk.PhotoImage(width=24, height=16)
             wide.tk.call(wide, "copy", self.img[k], "-to", 0, 0)
@@ -637,6 +650,7 @@ class App(tk.Tk):
             var.trace_add("write", lambda *_: self._save_soon())
         for k in ("recursive", "include_zips"):
             self.v[k].trace_add("write", lambda *_: self.scan())
+        self.v["folder"].trace_add("write", lambda *_: self._folder_typed())
 
     def _pull(self):
         for k, var in self.v.items():
@@ -707,7 +721,8 @@ class App(tk.Tk):
                           anchor="nw", wraplength=190)
             l1.template, l2.template = title, desc.replace(chr(10), " ")
             l1.pack(fill="x", padx=12, pady=(10, 0)); l2.pack(fill="both", expand=True, padx=12, pady=(2, 10))
-            t.bind("<Configure>", lambda e, lab=l2: lab.configure(wraplength=max(80, e.width - 26)))
+            t.bind("<Configure>", lambda e, lab=l2: abs(int(str(lab.cget("wraplength"))) - (e.width - 26)) > 3
+                   and lab.configure(wraplength=max(80, e.width - 26)))
             for w in (t, l1, l2):
                 w.bind("<Button-1>", lambda _e, k=key: self.v["mode"].set(k))
             self.mode_tiles[key] = (t, l1, l2)
@@ -774,13 +789,19 @@ class App(tk.Tk):
         cv.configure(yscrollcommand=sb.set)
         cv.pack(side="left", fill="both", expand=True)
 
+        state = {"w": 0}
+
         def sync(_=None):
-            cv.itemconfigure(win, width=cv.winfo_width())
-            cv.configure(scrollregion=(0, 0, 0, inner.winfo_reqheight()))
-            if inner.winfo_reqheight() > cv.winfo_height() + 1:
-                if not sb.winfo_ismapped():
-                    sb.pack(side="right", fill="y", padx=(8, 0))
-            elif sb.winfo_ismapped():
+            w, need, have = cv.winfo_width(), inner.winfo_reqheight(), cv.winfo_height()
+            if have <= 1:
+                return                                   # not laid out yet
+            if w != state["w"]:
+                state["w"] = w; cv.itemconfigure(win, width=w)
+            cv.configure(scrollregion=(0, 0, 0, need))
+            shown = bool(sb.winfo_manager())
+            if not shown and need > have + 1:
+                sb.pack(side="right", fill="y", padx=(8, 0))
+            elif shown and need < have - 24:             # hysteresis: no flapping at the edge
                 sb.pack_forget(); cv.yview_moveto(0)
         cv.bind("<Configure>", sync); inner.bind("<Configure>", sync)
 
@@ -795,7 +816,7 @@ class App(tk.Tk):
         ft = tk.Frame(self, bg=CARD); ft.pack(fill="x", side="bottom")
         tk.Frame(ft, bg=LINE, height=1).pack(fill="x")
         inner = tk.Frame(ft, bg=CARD); inner.pack(fill="x", padx=20, pady=12)
-        self.btn = ttk.Button(inner, text="Create package", style="Accent.TButton", command=self.run)
+        self.btn = ttk.Button(inner, text="Create", style="Accent.TButton", command=self.run, width=20)
         self.btn.pack(side="right")
         ttk.Checkbutton(inner, text="Open output folder when done", variable=self.v["open_after"]).pack(side="right", padx=20)
         stat = tk.Frame(inner, bg=CARD); stat.pack(side="left", fill="x", expand=True)
@@ -860,9 +881,11 @@ class App(tk.Tk):
             t.configure(style="TileOn.TFrame" if on else "Tile.TFrame")
             l1.configure(bg=bg, fg=ACCENT if on else TEXT); l2.configure(bg=bg)
         # options that only matter for this mode live next to it
-        for w in self.mode_opts.winfo_children():
+        same = cur == self._opts_mode
+        self._opts_mode = cur
+        for w in ([] if same else self.mode_opts.winfo_children()):
             w.destroy()
-        box = self.mode_opts
+        box = self.mode_opts if not same else tk.Frame(self)      # throw-away parent when nothing changes
 
         def small(text):
             tk.Label(box, text=text, bg=CARD, fg=MUTED, font=(FONT, 10), anchor="w", justify="left").pack(
@@ -878,6 +901,8 @@ class App(tk.Tk):
             ttk.Checkbutton(box, text="Move instead of copy", variable=self.v["move"]).pack(anchor="w", padx=2, pady=(4, 0))
         elif cur == "subfolders":
             small("Subfolders are always\nincluded in this mode")
+        if same:
+            box.destroy()
         # naming fields only where they are used
         if hasattr(self, "prefix_entry"):
             self.prefix_entry.configure(state="normal" if cur in USES_PREFIX else "disabled")
@@ -918,6 +943,17 @@ class App(tk.Tk):
         for i in self.tree.get_children():
             self.tree.item(i, open=val)
 
+    def _folder_typed(self):
+        if self._folder_job:
+            self.after_cancel(self._folder_job)
+
+        def go():
+            self._folder_job = None
+            d = self.v["folder"].get().strip().strip('"')
+            if os.path.isdir(d) and os.path.normcase(os.path.abspath(d)) != getattr(self, "_scanned", None):
+                self.v["prefix"].set(""); self.scan()
+        self._folder_job = self.after(400, go)
+
     def _mode_changed(self):
         """Rescan only when the mode changes whether subfolders are read; otherwise just re-plan."""
         deep = self.v["recursive"].get() or self.v["mode"].get() == "subfolders"
@@ -940,15 +976,14 @@ class App(tk.Tk):
         self._deep = self.s["recursive"] or self.s["mode"] == "subfolders"
         d = self.s["folder"].strip().strip('"')
         self._scan_token += 1; token = self._scan_token
-        for w in self.types.winfo_children():
-            w.destroy()
         if not os.path.isdir(d):
-            ttk.Label(self.types, text="Choose a folder to see its file types", style="Muted.TLabel").pack(anchor="w")
+            self._show_types({}, note="Choose a folder to see its file types")
             self.files, self.scanning = [], False; self.preview_now(); return
         self.scanning = True
-        ttk.Label(self.types, text="Scanning…", style="Muted.TLabel").pack(anchor="w")
+        self.status.config(text="Scanning…", fg=MUTED)
         self.btn.configure(state="disabled")
         job = Packager(json.loads(json.dumps(self.s)))
+        self._scanned = os.path.normcase(os.path.abspath(d))
 
         def work():
             try:
@@ -964,17 +999,29 @@ class App(tk.Tk):
             return
         self.scanning = False
         self.files, self.sizes = files, sizes
-        for w in self.types.winfo_children():
-            w.destroy()
-        if err:
-            ttk.Label(self.types, text=f"Could not read this folder: {err}", style="Muted.TLabel").pack(anchor="w")
+        if self.status.cget("text") == "Scanning…":
+            self.status.config(text="Ready")
         counts = {}
         for p in self.files:
             counts[ext_of(p)] = counts.get(ext_of(p), 0) + 1
+        note = (f"Could not read this folder: {err}" if err else
+                f"Stopped at {MAX_FILES:,} files – choose a smaller folder" if truncated else
+                "" if counts else "No files in this folder")
+        self._show_types(counts, note)
+        if not self.v["prefix"].get().strip() and self.files:
+            self.v["prefix"].set(common_prefix([p for p in self.files if self.ext_vars[ext_of(p)].get()] or self.files))
+        self.preview_now()
+
+    def _show_types(self, counts, note=""):
+        """Redraw the file-type checkboxes only when the types or counts actually changed."""
+        key = (tuple(sorted(counts.items())), note)
+        if key == self._type_counts:
+            return
+        self._type_counts = key
         prev = {k: v.get() for k, v in self.ext_vars.items()}
+        for w in self.types.winfo_children():
+            w.destroy()
         self.ext_vars = {}
-        if not counts:
-            ttk.Label(self.types, text="No files in this folder", style="Muted.TLabel").pack(anchor="w")
         row = None
         for i, (k, n) in enumerate(sorted(counts.items())):
             if i % 6 == 0:
@@ -983,12 +1030,9 @@ class App(tk.Tk):
             v.trace_add("write", lambda *_: (self.preview(), self._save_soon()))
             self.ext_vars[k] = v
             ttk.Checkbutton(row, text=f"{k}  {n}", variable=v).pack(side="left", padx=(0, 20))
-        if truncated:
-            ttk.Label(self.types, text=f"Stopped at {MAX_FILES:,} files – choose a smaller folder",
-                      style="Muted.TLabel", foreground=AMBER).pack(anchor="w", pady=(4, 0))
-        if not self.v["prefix"].get().strip() and self.files:
-            self.v["prefix"].set(common_prefix([p for p in self.files if self.ext_vars[ext_of(p)].get()] or self.files))
-        self.preview_now()
+        if note:
+            ttk.Label(self.types, text=note, style="Muted.TLabel",
+                      foreground=AMBER if counts else MUTED).pack(anchor="w")
 
     def selected(self):
         return [p for p in self.files if self.ext_vars.get(ext_of(p)) is not None and self.ext_vars[ext_of(p)].get()]
@@ -1006,11 +1050,18 @@ class App(tk.Tk):
         if not hasattr(self, "tree"):
             return
         self._pull()
-        self.tree.delete(*self.tree.get_children())
         files = self.selected()
         folder = self.s["folder"].strip().strip('"')
         items = self.pk.plan(folder, files) if files else []
         fmt = self.s.get("archive", "ZIP")
+        sig = (fmt, self.s["readme"], tuple((k, n, tuple(i for _, i in mm)) for k, n, mm in items[:MAX_ROWS]), len(items))
+        rebuild = sig != self._tree_sig
+        if rebuild:
+            self._tree_sig = sig
+            was_open = {self.tree.item(i, "text") for i in self.tree.get_children() if self.tree.item(i, "open")}
+            first = self._tree_sig is not None and bool(was_open or self.tree.get_children())
+            top = self.tree.yview()[0]
+            self.tree.delete(*self.tree.get_children())
         ok = format_ok(fmt)
         folders = self.s["mode"] == "folders"
         if hasattr(self, "fmt_hint"):
@@ -1021,18 +1072,20 @@ class App(tk.Tk):
         tot = 0
         for i, (kind, name, members) in enumerate(items):
             size = sum(self.size_of(src) for src, _ in members); tot += size
-            if i >= MAX_ROWS:
+            if i >= MAX_ROWS or not rebuild:
                 continue                       # counted in the total, not drawn
             node = self.tree.insert("", "end", text=name, values=(fmt if kind == "zip" else "Folder", len(members), human(size)),
-                                    open=len(items) <= 2, tags=("out",))
+                                    open=(name in was_open) if first else len(items) <= 2, tags=("out",))
             for src, inner in members[:MAX_ROWS]:
                 self.tree.insert(node, "end", text=inner, values=(ext_of(src), "", human(self.size_of(src))), tags=("file",))
             if len(members) > MAX_ROWS:
                 self.tree.insert(node, "end", text=f"… and {len(members) - MAX_ROWS:,} more", values=("", "", ""), tags=("file",))
             if kind == "zip" and self.s["readme"]:
                 self.tree.insert(node, "end", text="README.txt", values=("TXT", "", "auto"), tags=("file",))
-        if len(items) > MAX_ROWS:
+        if rebuild and len(items) > MAX_ROWS:
             self.tree.insert("", "end", text=f"… and {len(items) - MAX_ROWS:,} more", values=("", "", ""), tags=("file",))
+        if rebuild:
+            self.tree.yview_moveto(top)
         if not files:
             self.summary.config(text="Nothing selected")
         else:

@@ -9,6 +9,7 @@ import importlib.util, os, sys, json, time, shutil, tempfile, zipfile, tarfile, 
 APP_PATH = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "filesortzip.pyw")
 spec = importlib.util.spec_from_file_location("fsz", APP_PATH)
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+m.App.deiconify = lambda self: None            # keep test windows off-screen
 cfg = tempfile.mkdtemp(prefix="fsz_cfg_")
 m.CONFIG_DIR = cfg; m.SETTINGS = os.path.join(cfg, "settings.json"); m.OLD_SETTINGS = os.path.join(cfg, "old.json")
 opened = []; m.open_folder = lambda p: opened.append(p)          # record instead of opening Explorer
@@ -212,7 +213,7 @@ setv(archive="ZIP", suffix="", conflict="Add number", exclude="", mode="by_name"
 section("Right-click / command line argument")
 for arg, want in ((src, src), (os.path.join(src, "logo.ai"), src), ("C:/nope/nowhere", "")):
     r = subprocess.run([sys.executable, "-c",
-        "import sys,runpy,tkinter;res={};"
+        "import sys,runpy,tkinter;res={};tkinter.Tk.deiconify=lambda self:None;"
         "tkinter.Tk.mainloop=lambda self,n=0:(self.withdraw(),self.update(),res.setdefault('f',self.v['folder'].get()),self.destroy());"
         f"sys.argv=['x',{arg!r}];runpy.run_path({APP_PATH!r},run_name='__main__');print(res['f'])"],
         capture_output=True, text=True, env=dict(os.environ, APPDATA=cfg))
