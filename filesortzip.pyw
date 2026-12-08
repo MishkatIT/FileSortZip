@@ -544,7 +544,7 @@ class App(tk.Tk):
 
     def tab_naming(self, nb):
         f = ttk.Frame(nb, style="Card.TFrame", padding=12)
-        self._row(f, "Name prefix", lambda r: ttk.Entry(r, textvariable=self.v["prefix"]), "e.g. ACME")
+        self._row(f, "Name prefix", lambda r: ttk.Entry(r, textvariable=self.v["prefix"]), "e.g. FileSortZip")
         self._row(f, "Suffix / version", lambda r: ttk.Entry(r, textvariable=self.v["suffix"]), "e.g. v2, Final")
         r = ttk.Frame(f, style="Card.TFrame"); r.pack(fill="x", pady=5)
         ttk.Label(r, text="", style="Card.TLabel", width=16).pack(side="left")

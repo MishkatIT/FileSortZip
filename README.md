@@ -19,7 +19,7 @@ FileSortZip is a small desktop app for anyone who exports the same work in many 
 
 | Mode | What you get |
 |---|---|
-| **Zip by type** | One archive per file extension: `ACME_AI.zip`, `ACME_PNG.zip`, `ACME_SVG.zip` … |
+| **Zip by type** | One archive per file extension: `FileSortZip_AI.zip`, `FileSortZip_PNG.zip`, `FileSortZip_SVG.zip` … |
 | **Zip by name** | Files with the same name but different types go together: `logo.ai` + `logo.png` + `logo.svg` → `logo.zip` |
 | **One package** | Everything in a single archive, organised inside by type, by name, or flat |
 | **Sort into folders** | No archive: files are copied (or moved) into tidy folders by type or by name |
