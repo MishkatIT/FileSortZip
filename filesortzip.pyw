@@ -8,6 +8,8 @@ Settings are remembered between sessions (%APPDATA%/FileSortZip/settings.json,
 Originals are never deleted unless you choose "Move" when sorting into folders.
 """
 import os, sys, io, json, shutil, zipfile, tarfile, tempfile, fnmatch, threading, subprocess, datetime
+import re
+from collections import Counter
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
@@ -88,19 +90,21 @@ FONT = "Segoe UI"
 
 MODES = [   # {A} = chosen format (Zip, RAR, 7Z …), {ext} = its extension
     ("by_format",  "{A} by type",          "One {A} per file type\nNAME_AI{ext}, NAME_PNG{ext} …"),
-    ("by_design",  "{A} by name",          "Same name, different types\nlogo.ai + logo.png → logo{ext}"),
+    ("by_name",    "{A} by name",          "Same name, different types\nlogo.ai + logo.png → logo{ext}"),
     ("package",    "One {A} package",      "Everything in a single {A},\norganised inside"),
     ("folders",    "Sort into folders",    "No archive – files copied or moved\ninto tidy folders"),
     ("subfolders", "{A} each subfolder",   "Every subfolder of the source\nbecomes its own {A}"),
 ]
+USES_PREFIX = {"by_format", "package"}          # modes whose output names start with the prefix
+ARCHIVE_EXTS = {"ZIP", "7Z", "RAR", "TAR", "GZ", "TGZ", "XZ", "BZ2"}
 
 
 def mode_text(text, fmt):
     word = "Zip" if fmt == "ZIP" else fmt
     return text.replace("{A}", word).replace("{ext}", FORMATS.get(fmt, FORMATS["ZIP"])[0])
 
-DEFAULTS = dict(folder="", mode="by_design", prefix="", suffix="", add_date=False,
-                package_layout="By format", folder_layout="By format", move=False,
+DEFAULTS = dict(folder="", mode="by_name", prefix="", suffix="", add_date=False,
+                package_layout="By type", folder_layout="By type", move=False,
                 readme=True, note="", out_mode="inside", out_custom="", conflict="Add number",
                 compression="Maximum", archive="ZIP", recursive=False, include_zips=False, exclude="",
                 open_after=True, unticked=[])
@@ -124,8 +128,6 @@ def stem_of(p):
 
 def common_prefix(paths):
     """Best guess for a package name: the most common leading word of the file names."""
-    import re
-    from collections import Counter
     stems = [stem_of(p) for p in paths]
     if not stems:
         return "Files"
@@ -141,6 +143,18 @@ def safe(name):
     return "".join(c for c in name if c not in '<>:"/\\|?*').strip()
 
 
+def unique_inner(members):
+    """Avoid two entries with the same path inside one archive/folder (adds _2, _3 …)."""
+    seen, out = set(), []
+    for src, inner in members:
+        name, (b, e) = inner, os.path.splitext(inner)
+        i = 2
+        while name.lower() in seen:
+            name = f"{b}_{i}{e}"; i += 1
+        seen.add(name.lower()); out.append((src, name))
+    return out
+
+
 class Packager:
     """All file logic, independent of the UI."""
 
@@ -149,10 +163,11 @@ class Packager:
 
     def scan(self, folder):
         s, out = self.s, []
-        skip_dirs = ("_Packaged",)
-        if s["recursive"]:
+        skip = {os.path.normcase(os.path.abspath(self.out_dir(folder)))}
+        if s["recursive"] or s["mode"] == "subfolders":        # subfolder mode always needs subfolders
             for root, dirs, files in os.walk(folder):
-                dirs[:] = [d for d in dirs if not d.startswith(skip_dirs) and not d.startswith(".")]
+                dirs[:] = [d for d in dirs if not d.startswith((".", "_Packaged"))
+                           and os.path.normcase(os.path.abspath(os.path.join(root, d))) not in skip]
                 out += [os.path.join(root, f) for f in files]
         else:
             out = [os.path.join(folder, f) for f in os.listdir(folder)
@@ -163,9 +178,9 @@ class Packager:
             b = os.path.basename(p)
             if not ext_of(p) or b.startswith(("~$", ".")) or b.lower() in ("desktop.ini", "thumbs.db"):
                 continue
-            if os.path.abspath(p).startswith(HERE):
+            if os.path.dirname(os.path.abspath(p)) == HERE:     # the app's own files
                 continue
-            if ext_of(p) == "ZIP" and not s["include_zips"]:
+            if ext_of(p) in ARCHIVE_EXTS and not s["include_zips"]:
                 continue
             if any(fnmatch.fnmatch(b.lower(), x.lower()) for x in pats):
                 continue
@@ -183,30 +198,33 @@ class Packager:
     def plan(self, folder, files):
         """-> list of (kind, output_name, [(src, inner_path)])  kind: zip (any archive) | dir"""
         ext = FORMATS.get(self.s.get("archive"), FORMATS["ZIP"])[0]
-        return [(k, n[:-4] + ext if k == "zip" and n.endswith(".zip") else n, m)
+        return [(k, n[:-4] + ext if k == "zip" and n.endswith(".zip") else n, unique_inner(m))
                 for k, n, m in self._plan(folder, files)]
 
     def _plan(self, folder, files):
         s, mode = self.s, self.s["mode"]
         pre = safe(s["prefix"].strip()) or "Files"
         tag = self.tag()
-        group = lambda key: {k: [p for p in files if key(p) == k] for k in sorted({key(p) for p in files})}
+        def group(key):            # case-insensitive, named after the first file seen
+            g = {}
+            for p in files:
+                g.setdefault(key(p).lower(), (key(p), []))[1].append(p)
+            return {name: v for _, (name, v) in sorted(g.items())}
         rel = lambda p: os.path.relpath(p, folder)
         if mode == "by_format":
             return [("zip", f"{pre}_{k}{tag}.zip", [(p, os.path.basename(p)) for p in v])
                     for k, v in group(ext_of).items()]
-        if mode == "by_design":
+        if mode == "by_name":
             return [("zip", f"{k}{tag}.zip", [(p, os.path.basename(p)) for p in v])
                     for k, v in group(stem_of).items()]
         if mode == "package":
             lay = s["package_layout"]
-            inner = {"By format": lambda p: f"{ext_of(p)}/{os.path.basename(p)}",
+            inner = {"By type": lambda p: f"{ext_of(p)}/{os.path.basename(p)}",
                      "By name": lambda p: f"{stem_of(p)}/{os.path.basename(p)}",
-                     "By design": lambda p: f"{stem_of(p)}/{os.path.basename(p)}",
-                     "Flat": lambda p: os.path.basename(p)}[lay]
+                     "Flat": lambda p: os.path.basename(p)}.get(lay, lambda p: os.path.basename(p))
             return [("zip", f"{pre}_Package{tag}.zip", [(p, inner(p)) for p in files])] if files else []
         if mode == "folders":
-            key = ext_of if s["folder_layout"] == "By format" else stem_of
+            key = ext_of if s["folder_layout"] == "By type" else stem_of
             return [("dir", k, [(p, os.path.basename(p)) for p in v]) for k, v in group(key).items()]
         if mode == "subfolders":
             top = lambda p: rel(p).split(os.sep)[0] if os.sep in rel(p) else None
@@ -312,7 +330,12 @@ class Packager:
                 def step(inner):
                     nonlocal done
                     done += 1; progress(done / total, inner)
-                self.write_archive(fmt, target, members, readme, step)
+                try:
+                    self.write_archive(fmt, target, members, readme, step)
+                except BaseException:
+                    if os.path.exists(target):
+                        os.remove(target)                 # never leave a broken archive behind
+                    raise
                 made.append(os.path.basename(target))
             else:
                 os.makedirs(target, exist_ok=True)
@@ -328,7 +351,7 @@ class Packager:
                             dst = f"{b}_{i}{e}"
                     (shutil.move if s["move"] else shutil.copy2)(src, dst)
                     done += 1; progress(done / total, inner)
-                made.append(name + "\\")
+                made.append(name + os.sep)
         return out, made, skipped
 
 
@@ -346,9 +369,9 @@ class App(tk.Tk):
             self.iconbitmap(os.path.join(HERE, "filesortzip.ico"))
         except Exception:
             pass
-        W, H = 1200, 800
+        W = min(1200, self.winfo_screenwidth() - 40); H = min(780, self.winfo_screenheight() - 90)
         x = max(0, (self.winfo_screenwidth() - W) // 2); y = max(0, (self.winfo_screenheight() - H) // 2 - 20)
-        self.geometry(f"{W}x{H}+{x}+{y}"); self.minsize(1060, 740); self.configure(bg=BG)
+        self.geometry(f"{W}x{H}+{x}+{y}"); self.minsize(980, 660); self.configure(bg=BG)
         self._style(); self._vars(); self._build(); self.paint_formats()
         if self.s["folder"] and os.path.isdir(self.s["folder"]):
             self.after(50, self.scan)
@@ -360,9 +383,11 @@ class App(tk.Tk):
             src = SETTINGS if os.path.exists(SETTINGS) else OLD_SETTINGS
             with open(src, encoding="utf-8") as f:
                 d = {k: v for k, v in json.load(f).items() if k in DEFAULTS}
-            for k in ("package_layout", "folder_layout"):      # older versions said "By design"
-                if d.get(k) == "By design":
-                    d[k] = "By name"
+            old = {"By design": "By name", "By format": "By type"}   # names used by older versions
+            for k in ("package_layout", "folder_layout"):
+                d[k] = old.get(d.get(k), d.get(k, DEFAULTS[k]))
+            if d.get("mode") == "by_design":
+                d["mode"] = "by_name"
             if d.get("archive") not in FORMATS:
                 d.pop("archive", None)
             return d
@@ -429,8 +454,9 @@ class App(tk.Tk):
         S = self.s
         self.v = {k: (tk.BooleanVar if isinstance(S[k], bool) else tk.StringVar)(value=S[k])
                   for k in DEFAULTS if k != "unticked"}
-        for k in ("prefix", "suffix", "add_date", "package_layout", "folder_layout", "mode", "archive"):
+        for k in ("prefix", "suffix", "add_date", "package_layout", "folder_layout", "archive", "readme"):
             self.v[k].trace_add("write", lambda *_: self.preview())
+        self.v["mode"].trace_add("write", lambda *_: self.scan())     # subfolder mode changes what is scanned
         for var in self.v.values():
             var.trace_add("write", lambda *_: self._save_soon())
         for k in ("recursive", "include_zips"):
@@ -445,7 +471,7 @@ class App(tk.Tk):
     # ---------- layout helpers
     def card(self, parent, step, title, sub=None):
         outer = tk.Frame(parent, bg=LINE, padx=1, pady=1)
-        f = ttk.Frame(outer, style="Card.TFrame", padding=(16, 12))
+        f = ttk.Frame(outer, style="Card.TFrame", padding=(14, 10))
         f.pack(fill="both", expand=True)
         head = ttk.Frame(f, style="Card.TFrame"); head.pack(fill="x")
         if step:
@@ -453,7 +479,7 @@ class App(tk.Tk):
         ttk.Label(head, text=title, style="H.TLabel").pack(side="left")
         if sub:
             ttk.Label(f, text=sub, style="Muted.TLabel").pack(anchor="w", pady=(2, 0))
-        body = ttk.Frame(f, style="Card.TFrame"); body.pack(fill="both", expand=True, pady=(10, 0))
+        body = ttk.Frame(f, style="Card.TFrame"); body.pack(fill="both", expand=True, pady=(8, 0))
         return outer, body, head
 
     def _build(self):
@@ -464,7 +490,7 @@ class App(tk.Tk):
                  bg=ACCENT, fg="#C9D3F2", font=(FONT, 10)).pack(side="left", pady=(18, 12))
 
         self._footer()
-        main = tk.Frame(self, bg=BG); main.pack(fill="both", expand=True, padx=18, pady=14)
+        main = tk.Frame(self, bg=BG); main.pack(fill="both", expand=True, padx=16, pady=12)
         main.columnconfigure(0, weight=5, uniform="c"); main.columnconfigure(1, weight=4, uniform="c")
         main.rowconfigure(0, weight=1)
         left = tk.Frame(main, bg=BG); left.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
@@ -478,17 +504,17 @@ class App(tk.Tk):
         ttk.Button(row, text="Browse…", style="Ghost.TButton", command=self.browse).pack(side="left", padx=(8, 0))
         opt = ttk.Frame(b, style="Card.TFrame"); opt.pack(fill="x", pady=(8, 0))
         ttk.Checkbutton(opt, text="Include subfolders", variable=self.v["recursive"]).pack(side="left")
-        ttk.Checkbutton(opt, text="Include existing .zip files", variable=self.v["include_zips"]).pack(side="left", padx=16)
+        ttk.Checkbutton(opt, text="Include existing archives (.zip, .rar …)", variable=self.v["include_zips"]).pack(side="left", padx=16)
 
         # 2 types
-        c, b, head = self.card(left, "STEP 2", "File types"); c.pack(fill="x", pady=(12, 0))
+        c, b, head = self.card(left, "STEP 2", "File types"); c.pack(fill="x", pady=(10, 0))
         ttk.Button(head, text="None", style="Link.TButton", command=lambda: self.tick_all(False)).pack(side="right")
         ttk.Button(head, text="All", style="Link.TButton", command=lambda: self.tick_all(True)).pack(side="right")
         self.types = ttk.Frame(b, style="Card.TFrame"); self.types.pack(fill="x")
         ttk.Label(self.types, text="Choose a folder to see its file types.", style="Muted.TLabel").pack(anchor="w")
 
         # 4 mode
-        c, b, _ = self.card(left, "STEP 4", "How should they be packaged?"); c.pack(fill="x", pady=(12, 0))
+        c, b, _ = self.card(left, "STEP 4", "How should they be packaged?"); c.pack(fill="x", pady=(10, 0))
         mode_card = c
         grid = tk.Frame(b, bg=CARD); grid.pack(fill="x")
         self.mode_tiles = {}
@@ -500,15 +526,17 @@ class App(tk.Tk):
             l2 = tk.Label(t, text=desc.replace(chr(10), " "), bg=CARD, fg=MUTED, font=(FONT, 9), justify="left",
                           anchor="nw", wraplength=190)
             l1.template, l2.template = title, desc.replace(chr(10), " ")
-            l1.pack(fill="x", padx=12, pady=(10, 0)); l2.pack(fill="both", expand=True, padx=12, pady=(2, 10))
+            l1.pack(fill="x", padx=12, pady=(8, 0)); l2.pack(fill="both", expand=True, padx=12, pady=(2, 8))
             t.bind("<Configure>", lambda e, lab=l2: lab.configure(wraplength=max(80, e.width - 26)))
             for w in (t, l1, l2):
                 w.bind("<Button-1>", lambda _e, k=key: self.v["mode"].set(k))
             self.mode_tiles[key] = (t, l1, l2)
+        self.mode_opts = tk.Frame(grid, bg=CARD)                 # options for the selected mode
+        self.mode_opts.grid(row=1, column=2, sticky="nsew", padx=(8, 0), pady=(0, 8))
         self.v["mode"].trace_add("write", lambda *_: self.paint_modes())
 
         # 3 archive format (shown above the modes, whose names follow it)
-        c, b, head = self.card(left, "STEP 3", "Save as"); c.pack(fill="x", pady=(12, 0), before=mode_card)
+        c, b, head = self.card(left, "STEP 3", "Save as"); c.pack(fill="x", pady=(10, 0), before=mode_card)
         self.fmt_hint = ttk.Label(head, text="", style="Muted.TLabel")
         self.fmt_hint.pack(side="right")
         grid = tk.Frame(b, bg=CARD); grid.pack(fill="x")
@@ -530,10 +558,9 @@ class App(tk.Tk):
         self.v["archive"].trace_add("write", lambda *_: self.paint_formats())
 
         # 5 options (tabs)
-        c, b, _ = self.card(right, "STEP 5", "Options"); c.pack(side="bottom", fill="x", pady=(12, 0))
+        c, b, _ = self.card(right, "STEP 5", "Options"); c.pack(side="bottom", fill="x", pady=(10, 0))
         nb = ttk.Notebook(b); nb.pack(fill="both", expand=True)
         nb.add(self.tab_naming(nb), text="Naming")
-        nb.add(self.tab_layout(nb), text="Layout")
         nb.add(self.tab_output(nb), text="Output")
         nb.add(self.tab_extras(nb), text="Extras")
 
@@ -577,22 +604,15 @@ class App(tk.Tk):
 
     def tab_naming(self, nb):
         f = ttk.Frame(nb, style="Card.TFrame", padding=12)
-        self._row(f, "Name prefix", lambda r: ttk.Entry(r, textvariable=self.v["prefix"]), "e.g. FileSortZip")
-        self._row(f, "Suffix / version", lambda r: ttk.Entry(r, textvariable=self.v["suffix"]), "e.g. v2, Final")
+        self.prefix_entry = self._row(f, "Name prefix", lambda r: ttk.Entry(r, textvariable=self.v["prefix"]),
+                                      "e.g. FileSortZip")
+        self.suffix_entry = self._row(f, "Suffix / version", lambda r: ttk.Entry(r, textvariable=self.v["suffix"]),
+                                      "e.g. v2, Final")
         r = ttk.Frame(f, style="Card.TFrame"); r.pack(fill="x", pady=5)
         ttk.Label(r, text="", style="Card.TLabel", width=16).pack(side="left")
-        ttk.Checkbutton(r, text="Add today's date to names", variable=self.v["add_date"]).pack(side="left")
-        return f
-
-    def tab_layout(self, nb):
-        f = ttk.Frame(nb, style="Card.TFrame", padding=12)
-        self._row(f, "Inside package", lambda r: ttk.Combobox(r, textvariable=self.v["package_layout"], state="readonly",
-                  values=["By format", "By name", "Flat"], width=18), "for “One package”")
-        self._row(f, "Folders grouped", lambda r: ttk.Combobox(r, textvariable=self.v["folder_layout"], state="readonly",
-                  values=["By format", "By name"], width=18), "for “Sort into folders”")
-        r = ttk.Frame(f, style="Card.TFrame"); r.pack(fill="x", pady=5)
-        ttk.Label(r, text="", style="Card.TLabel", width=16).pack(side="left")
-        ttk.Checkbutton(r, text="Move files instead of copying (Sort into folders only)", variable=self.v["move"]).pack(side="left")
+        self.date_check = ttk.Checkbutton(r, text="Add today's date to names", variable=self.v["add_date"])
+        self.date_check.pack(side="left")
+        self.naming_note = ttk.Label(f, text="", style="Muted.TLabel"); self.naming_note.pack(anchor="w", pady=(6, 0))
         return f
 
     def tab_output(self, nb):
@@ -629,16 +649,45 @@ class App(tk.Tk):
             bg = ACCENT_LT if on else CARD
             t.configure(bg=bg, highlightbackground=ACCENT if on else LINE, highlightthickness=2 if on else 1)
             l1.configure(bg=bg, fg=ACCENT if on else TEXT); l2.configure(bg=bg)
+        # options that only matter for this mode live next to it
+        for w in self.mode_opts.winfo_children():
+            w.destroy()
+        box = self.mode_opts
+
+        def small(text):
+            tk.Label(box, text=text, bg=CARD, fg=MUTED, font=(FONT, 9), anchor="w").pack(fill="x", padx=4, pady=(6, 2))
+        if cur == "package":
+            small("Inside the package")
+            ttk.Combobox(box, textvariable=self.v["package_layout"], state="readonly",
+                         values=["By type", "By name", "Flat"], width=14).pack(anchor="w", padx=4)
+        elif cur == "folders":
+            small("Group folders")
+            ttk.Combobox(box, textvariable=self.v["folder_layout"], state="readonly",
+                         values=["By type", "By name"], width=14).pack(anchor="w", padx=4)
+            ttk.Checkbutton(box, text="Move instead of copy", variable=self.v["move"]).pack(anchor="w", padx=2, pady=(4, 0))
+        elif cur == "subfolders":
+            small("Subfolders are always\nincluded in this mode")
+        # naming fields only where they are used
+        if hasattr(self, "prefix_entry"):
+            self.prefix_entry.configure(state="normal" if cur in USES_PREFIX else "disabled")
+            tag_ok = cur != "folders"
+            self.suffix_entry.configure(state="normal" if tag_ok else "disabled")
+            self.date_check.configure(state="normal" if tag_ok else "disabled")
+            self.naming_note.configure(text="Prefix is used by “by type” and “package” names."
+                                       if tag_ok else "Folders keep their type / name – no renaming.")
+        if hasattr(self, "fmt_tiles"):
+            self.paint_formats()
 
     def paint_formats(self):
         cur = self.v["archive"].get()
         for t, l1, l2 in self.mode_tiles.values():          # "Zip by name" -> "RAR by name" …
             l1.configure(text=mode_text(l1.template, cur)); l2.configure(text=mode_text(l2.template, cur))
+        used = self.v["mode"].get() != "folders"             # Sort into folders makes no archive
         for k, (t, l1, l2, ok) in self.fmt_tiles.items():
-            on = k == cur
+            on = k == cur and used
             bg = ACCENT_LT if on else CARD
             t.configure(bg=bg, highlightbackground=ACCENT if on else LINE, highlightthickness=2 if on else 1)
-            l1.configure(bg=bg, fg=ACCENT if on else (TEXT if ok else "#A0A6B2")); l2.configure(bg=bg)
+            l1.configure(bg=bg, fg=ACCENT if on else (TEXT if ok and used else "#A0A6B2")); l2.configure(bg=bg)
 
     def browse(self):
         d = filedialog.askdirectory(initialdir=self.v["folder"].get() or os.path.expanduser("~"))
@@ -700,10 +749,12 @@ class App(tk.Tk):
         items = self.pk.plan(folder, files) if files else []
         fmt = self.s.get("archive", "ZIP")
         ok = format_ok(fmt)
+        folders = self.s["mode"] == "folders"
         if hasattr(self, "fmt_hint"):
-            self.fmt_hint.config(text=(f"Files will be saved as {FORMATS[fmt][0]}" if ok
+            self.fmt_hint.config(text=("Not used – sorting into folders" if folders
+                                       else f"Saved as {FORMATS[fmt][0]}" if ok
                                        else f"⚠  {fmt} {FORMATS[fmt][2]} – not found"),
-                                 foreground=MUTED if ok else "#B42318")
+                                 foreground=MUTED if ok or folders else "#B42318")
         tot = 0
         for kind, name, members in items:
             size = sum(os.path.getsize(s) for s, _ in members); tot += size
@@ -720,8 +771,18 @@ class App(tk.Tk):
             self.summary.config(text=f"{len(files)} files  ·  {human(tot)}  →  {len(items)} item(s)\nSaved to: {where}")
         needs_archive = any(k == "zip" for k, _, _ in items)
         if needs_archive and not ok:
-            self.summary.config(text=f"{fmt} is not available – install it or pick another archive format (Output tab).")
-        self.btn.configure(state="normal" if items and not self.busy and (ok or not needs_archive) else "disabled")
+            self.summary.config(text=f"{fmt} is not available – install it or pick another format in Step 3.")
+        if self.busy:
+            return
+        n = len(items)
+        if folders:
+            label = f"Sort {len(files)} file{'s' * (len(files) != 1)}" if files else "Sort files"
+        else:
+            label = f"Create {n} {fmt} file{'s' * (n != 1)}" if n else "Create"
+        self.btn.configure(text=label,
+                           state="normal" if items and (ok or not needs_archive) else "disabled")
+        if not items and files and self.s["mode"] == "subfolders":
+            self.summary.config(text="This folder has no subfolders with matching files.")
 
     def run(self):
         files = self.selected()
@@ -738,23 +799,25 @@ class App(tk.Tk):
         def progress(frac, name):
             self.after(0, lambda: (self.prog.configure(value=frac), self.status.config(text=f"Adding  {name}", fg=MUTED)))
 
+        job = Packager(json.loads(json.dumps(self.s)))     # snapshot: later clicks don't change this run
+
         def work():
             try:
-                res = self.pk.run(folder, files, progress); err = None
+                res = job.run(folder, files, progress); err = None
             except Exception as ex:
                 res, err = None, ex
             self.after(0, lambda: self.finish(res, err))
         threading.Thread(target=work, daemon=True).start()
 
     def finish(self, res, err):
-        self.busy = False; self.btn.configure(text="Create package")
+        self.busy = False
         if err:
             self.status.config(text=f"Error: {err}", fg="#B42318")
             messagebox.showerror(APP, f"Something went wrong:\n\n{err}")
         else:
             out, made, skipped = res
             self.prog["value"] = 1.0
-            msg = f"✓  Done — {len(made)} item(s) created in {out}"
+            msg = f"✓  Done — {len(made)} created in {out}"
             if skipped:
                 msg += f"   ·   {len(skipped)} skipped (already existed)"
             self.status.config(text=msg, fg=OK)
