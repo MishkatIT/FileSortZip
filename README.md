@@ -84,8 +84,8 @@ On macOS, the python.org installer includes tkinter; with Homebrew run `brew ins
 
 1. **Choose a folder**: use *Browse…*, right-click a folder → *Open in FileSortZip*, or pass a path on the command line.
 2. **Tick the file types** you want to include.
-3. **Pick how to package them** (see the modes above).
-4. **Pick the archive format** in *Save as* (ZIP, 7Z, RAR, TAR.GZ …).
+3. **Pick the archive format** in *Save as* (ZIP, 7Z, RAR, TAR.GZ …).
+4. **Pick how to package them** (see the modes above).
 5. **Adjust options** in the Naming / Layout / Output / Extras tabs and watch the preview update.
 6. Click **Create package**. The output folder opens when it is done.
 

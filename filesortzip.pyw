@@ -487,8 +487,9 @@ class App(tk.Tk):
         self.types = ttk.Frame(b, style="Card.TFrame"); self.types.pack(fill="x")
         ttk.Label(self.types, text="Choose a folder to see its file types.", style="Muted.TLabel").pack(anchor="w")
 
-        # 3 mode
-        c, b, _ = self.card(left, "STEP 3", "How should they be packaged?"); c.pack(fill="x", pady=(12, 0))
+        # 4 mode
+        c, b, _ = self.card(left, "STEP 4", "How should they be packaged?"); c.pack(fill="x", pady=(12, 0))
+        mode_card = c
         grid = tk.Frame(b, bg=CARD); grid.pack(fill="x")
         self.mode_tiles = {}
         for i, (key, title, desc) in enumerate(MODES):
@@ -506,8 +507,8 @@ class App(tk.Tk):
             self.mode_tiles[key] = (t, l1, l2)
         self.v["mode"].trace_add("write", lambda *_: self.paint_modes())
 
-        # 4 archive format
-        c, b, head = self.card(left, "STEP 4", "Save as"); c.pack(fill="x", pady=(12, 0))
+        # 3 archive format (shown above the modes, whose names follow it)
+        c, b, head = self.card(left, "STEP 3", "Save as"); c.pack(fill="x", pady=(12, 0), before=mode_card)
         self.fmt_hint = ttk.Label(head, text="", style="Muted.TLabel")
         self.fmt_hint.pack(side="right")
         grid = tk.Frame(b, bg=CARD); grid.pack(fill="x")
