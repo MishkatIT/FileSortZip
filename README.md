@@ -72,6 +72,16 @@ Large folders are scanned in the background. Folders like `node_modules`, `.git`
 5. **Check the preview**, then adjust Naming, Output or Extras if needed.
 6. **Click the main button.** It names the result, for example *Create 7 ZIP files* or *Sort 27 files*. The output folder opens when it is done.
 
+**Menu bar:** *File* has Open folder, Recent folders, Open output folder, Rescan and Create. *Edit* selects all or no file types and resets every option. *View* expands or collapses the preview. *Help* has How to use, the settings folder and About.
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+O` | Open folder |
+| `F5` | Rescan folder |
+| `Ctrl+Enter` | Create |
+| `Ctrl+Shift+O` | Open output folder |
+| `F1` | How to use |
+
 From the command line:
 
 ```

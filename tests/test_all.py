@@ -15,6 +15,8 @@ m.CONFIG_DIR = cfg; m.SETTINGS = os.path.join(cfg, "settings.json"); m.OLD_SETTI
 opened = []; m.open_folder = lambda p: opened.append(p)          # record instead of opening Explorer
 answers = {"yes": True}; m.messagebox.askyesno = lambda *a, **k: answers["yes"]
 m.messagebox.showerror = lambda *a, **k: None
+infos = []; m.messagebox.showinfo = lambda *a, **k: infos.append(a)
+m.tk.Toplevel.deiconify = lambda self: None; m.tk.Toplevel.grab_set = lambda self: None   # dialogs stay hidden too
 
 results = []
 def check(cond, msg):
@@ -263,6 +265,35 @@ kids = app.tree.get_children()
 check(len(kids) <= m.MAX_ROWS + 1 and "more" in app.tree.item(kids[-1], "text"), f"preview capped: {len(kids)} rows, last '{app.tree.item(kids[-1], 'text')}'")
 app.tick_all(True); settle()
 check(str(app.btn["state"]) == "normal" and "6,000" in app.btn["text"], f"button counts all 6,000 archives: '{app.btn['text']}'")
+
+section("Menu bar · File, Edit, View, Help")
+labels = lambda menu: [menu.entrycget(i, "label") for i in range(menu.index("end") + 1) if menu.type(i) not in ("separator", "tearoff")]
+bar = app.menubar
+check(labels(bar) == ["File", "Edit", "View", "Help"], f"menu bar: {labels(bar)}")
+sub = {n: app.nametowidget(bar.entrycget(i, "menu")) for i, n in enumerate(labels(bar))}
+check({"Open folder…", "Recent folders", "Open output folder", "Rescan folder", "Create", "Exit"} <= set(labels(sub["File"])), f"File: {labels(sub['File'])}")
+check(f"About {m.APP}" in labels(sub["Help"]) and "How to use" in labels(sub["Help"]), f"Help: {labels(sub['Help'])}")
+check(app.s["recent"] and os.path.normcase(app.s["recent"][0]) == os.path.normcase(os.path.normpath(app.v["folder"].get())), "scanned folder is first in Recent folders")
+app._fill_recent()
+check(app.recent_menu.entrycget(0, "label") == app.s["recent"][0], "Recent folders menu lists it")
+app.show_about(); app.update()
+txt = lambda w: [c.cget("text") for c in w.winfo_children() if isinstance(c, m.tk.Label)] + sum((txt(c) for c in w.winfo_children()), [])
+about = txt(app.about_win)
+check(m.DEVELOPER in about and f"Version {m.VERSION}" in about and any("MIT" in x for x in about), "About shows developer, version and license")
+app.about_win.destroy()
+app.show_help(); app.update()
+check("How to use" in txt(app.help_win) and "Ctrl+O" in txt(app.help_win), "How to use lists the steps and shortcuts")
+app.help_win.destroy()
+opened.clear(); infos.clear()
+d0 = os.path.join(root, "menu_src"); os.makedirs(d0); open(os.path.join(d0, "a.png"), "wb").write(b"x")
+setv(folder=d0, out_mode="inside"); settle()
+app.open_output()
+check(infos and "Nothing has been created yet" in infos[-1][1], "Open output folder before a run explains where files go")
+pump(lambda: not app.scanning); app.run(); pump(lambda: not app.busy and "Done" in app.status.cget("text"), 30); opened.clear(); app.open_output()
+check(opened and opened[-1].endswith("_Packaged"), f"Open output folder after a run opens it: {opened}")
+setv(suffix="v9", archive="TAR", mode="folders"); answers["yes"] = True; app.reset_options(); settle()
+check(app.v["suffix"].get() == "" and app.v["archive"].get() == "ZIP" and app.v["mode"].get() == "by_name"
+      and os.path.normcase(app.v["folder"].get()) == os.path.normcase(d0), "Reset all options keeps the folder, resets the rest")
 
 section("Edge cases")
 e = os.path.join(root, "Edge"); os.makedirs(os.path.join(e, "A")); os.makedirs(os.path.join(e, "B"))

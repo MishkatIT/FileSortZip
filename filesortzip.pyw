@@ -8,12 +8,15 @@ Settings are remembered between sessions (%APPDATA%/FileSortZip/settings.json,
 Originals are never deleted unless you choose "Move" when sorting into folders.
 """
 import os, sys, io, queue, json, shutil, zipfile, tarfile, tempfile, fnmatch, threading, subprocess, datetime
-import re
+import re, platform, webbrowser
 from collections import Counter
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 APP = "FileSortZip"
+VERSION = "1.0.0"
+DEVELOPER = "Mishkatul Islam"
+REPO_URL = ""            # project page, shown in Help once the repository is public
 HERE = os.path.dirname(os.path.abspath(__file__))
 if sys.platform.startswith("win"):
     CONFIG_DIR = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), APP)
@@ -142,6 +145,9 @@ WINDOW_ICONS = {   # exact-size window/taskbar icons on a 4px grid, PNG base64
 }
 
 
+ABOUT_ICON = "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"
+
+
 MODES = [   # {A} = chosen format (Zip, RAR, 7Z …), {ext} = its extension
     ("by_format",  "{A} by type",          "One {A} per file type,\nlike NAME_PNG{ext}"),
     ("by_name",    "{A} by name",          "logo.ai + logo.png\n→ logo{ext}"),
@@ -164,7 +170,7 @@ DEFAULTS = dict(folder="", mode="by_name", prefix="", suffix="", add_date=False,
                 package_layout="By type", folder_layout="By type", move=False,
                 readme=True, note="", out_mode="inside", out_custom="", conflict="Add number",
                 compression="Maximum", archive="ZIP", recursive=False, include_zips=False, exclude="",
-                open_after=True, unticked=[])
+                open_after=True, unticked=[], recent=[])
 
 
 # ---------------------------------------------------------------- helpers
@@ -466,7 +472,7 @@ class App(tk.Tk):
         x = max(0, (self.winfo_screenwidth() - W) // 2); y = max(0, (self.winfo_screenheight() - H) // 2 - 20)
         self.geometry(f"{W}x{H}+{x}+{y}"); self.minsize(1000, 600); self.configure(bg=BG)
         self.withdraw()                                  # build off-screen, show once fully laid out
-        self._style(); self._vars(); self._build(); self.paint_formats()
+        self._style(); self._vars(); self._menu(); self._build(); self.paint_formats()
         self.update_idletasks(); self.deiconify()
         if self.s["folder"] and os.path.isdir(self.s["folder"]):
             self.scanning = True                       # until the first scan reports back
@@ -642,7 +648,7 @@ class App(tk.Tk):
     def _vars(self):
         S = self.s
         self.v = {k: (tk.BooleanVar if isinstance(S[k], bool) else tk.StringVar)(value=S[k])
-                  for k in DEFAULTS if k != "unticked"}
+                  for k in DEFAULTS if k not in ("unticked", "recent")}
         for k in ("prefix", "suffix", "add_date", "package_layout", "folder_layout", "archive", "readme"):
             self.v[k].trace_add("write", lambda *_: self.preview())
         self._deep = self.s["recursive"] or self.s["mode"] == "subfolders"
@@ -658,6 +664,158 @@ class App(tk.Tk):
             self.s[k] = var.get()
         if self.ext_vars:
             self.s["unticked"] = [k for k, v in self.ext_vars.items() if not v.get()]
+
+    # ---------- menu bar
+    def _menu(self):
+        bar = tk.Menu(self, tearoff=0)
+        m = tk.Menu(bar, tearoff=0)
+        m.add_command(label="Open folder…", accelerator="Ctrl+O", command=self.browse)
+        self.recent_menu = tk.Menu(m, tearoff=0, postcommand=self._fill_recent)
+        m.add_cascade(label="Recent folders", menu=self.recent_menu)
+        m.add_command(label="Open output folder", accelerator="Ctrl+Shift+O", command=self.open_output)
+        m.add_command(label="Rescan folder", accelerator="F5", command=self.scan)
+        m.add_separator()
+        m.add_command(label="Create", accelerator="Ctrl+Enter", command=self.run)
+        m.add_separator()
+        m.add_command(label="Exit", accelerator="Alt+F4", command=self.close)
+        bar.add_cascade(label="File", menu=m, underline=0)
+
+        m = tk.Menu(bar, tearoff=0)
+        m.add_command(label="Select all file types", command=lambda: self.tick_all(True))
+        m.add_command(label="Select no file types", command=lambda: self.tick_all(False))
+        m.add_separator()
+        m.add_command(label="Reset all options…", command=self.reset_options)
+        bar.add_cascade(label="Edit", menu=m, underline=0)
+
+        m = tk.Menu(bar, tearoff=0)
+        m.add_command(label="Expand preview", command=lambda: self.expand(True))
+        m.add_command(label="Collapse preview", command=lambda: self.expand(False))
+        bar.add_cascade(label="View", menu=m, underline=0)
+
+        m = tk.Menu(bar, tearoff=0)
+        m.add_command(label="How to use", accelerator="F1", command=self.show_help)
+        m.add_command(label="Open settings folder", command=lambda: (os.makedirs(CONFIG_DIR, exist_ok=True), open_folder(CONFIG_DIR)))
+        if REPO_URL:
+            m.add_command(label="Project page on GitHub", command=lambda: webbrowser.open(REPO_URL))
+            m.add_command(label="Report a problem", command=lambda: webbrowser.open(REPO_URL + "/issues"))
+        m.add_separator()
+        m.add_command(label=f"About {APP}", command=self.show_about)
+        bar.add_cascade(label="Help", menu=m, underline=0)
+        self.config(menu=bar); self.menubar = bar
+
+        self.bind_all("<Control-o>", lambda e: self.browse())
+        self.bind_all("<Control-O>", lambda e: self.open_output())          # Ctrl+Shift+O
+        self.bind_all("<F5>", lambda e: self.scan())
+        self.bind_all("<Control-Return>", lambda e: self.run())
+        self.bind_all("<F1>", lambda e: self.show_help())
+
+    def _remember(self, folder):
+        folder = os.path.normpath(folder)
+        rec = [f for f in self.s.get("recent", []) if os.path.normcase(f) != os.path.normcase(folder)]
+        self.s["recent"] = [folder] + rec[:7]
+
+    def _fill_recent(self):
+        self.recent_menu.delete(0, "end")
+        rec = [f for f in self.s.get("recent", []) if os.path.isdir(f)]
+        for f in rec:
+            self.recent_menu.add_command(label=f, command=lambda f=f: (self.v["folder"].set(f), self.v["prefix"].set(""), self.scan()))
+        if rec:
+            self.recent_menu.add_separator()
+            self.recent_menu.add_command(label="Clear list", command=lambda: self.s.update(recent=[]) or self._save_soon())
+        else:
+            self.recent_menu.add_command(label="No recent folders", state="disabled")
+
+    def open_output(self):
+        self._pull()
+        folder = self.s["folder"].strip().strip('"')
+        if not os.path.isdir(folder):
+            messagebox.showinfo(APP, "Choose a folder first."); return
+        out = self.pk.out_dir(folder)
+        if os.path.isdir(out):
+            open_folder(out)
+        else:
+            messagebox.showinfo(APP, f"Nothing has been created yet.\n\nFiles will be saved to:\n{out}")
+
+    def reset_options(self):
+        if not messagebox.askyesno(APP, "Reset every option to its default?\nThe chosen folder stays."):
+            return
+        for k, var in self.v.items():
+            if k != "folder":
+                var.set(DEFAULTS[k])
+        self.tick_all(True)
+        self.status.config(text="Options reset to defaults", fg=MUTED)
+
+    def _dialog(self, title, width):
+        d = tk.Toplevel(self); d.withdraw()
+        d.title(title); d.configure(bg=CARD); d.resizable(False, False); d.transient(self)
+        body = tk.Frame(d, bg=CARD); body.pack(fill="both", expand=True, padx=28, pady=(24, 20))
+        def show():
+            d.update_idletasks()
+            w, h = max(width, d.winfo_reqwidth()), d.winfo_reqheight()
+            x = self.winfo_rootx() + (self.winfo_width() - w) // 2; y = self.winfo_rooty() + (self.winfo_height() - h) // 3
+            d.geometry(f"{w}x{h}+{max(0, x)}+{max(0, y)}"); d.deiconify(); d.grab_set(); d.focus_set()
+        d.bind("<Escape>", lambda e: d.destroy())
+        return d, body, show
+
+    def show_about(self):
+        d, b, show = self._dialog(f"About {APP}", 460)
+        self._about_img = tk.PhotoImage(data=ABOUT_ICON)
+        top = tk.Frame(b, bg=CARD); top.pack(fill="x")
+        tk.Label(top, image=self._about_img, bg=CARD).pack(side="left", padx=(0, 16))
+        t = tk.Frame(top, bg=CARD); t.pack(side="left", fill="y")
+        tk.Label(t, text=APP, bg=CARD, fg=TEXT, font=(FONT_MED, 17)).pack(anchor="w", pady=(4, 0))
+        tk.Label(t, text=f"Version {VERSION}", bg=CARD, fg=MUTED, font=(FONT, 10)).pack(anchor="w")
+        tk.Label(b, text="Sort exported files into zips or folders, named and ready to send.",
+                 bg=CARD, fg=TEXT_2, font=(FONT, 11), anchor="w", justify="left", wraplength=400).pack(fill="x", pady=(16, 14))
+        tk.Frame(b, bg=LINE, height=1).pack(fill="x")
+        g = tk.Frame(b, bg=CARD); g.pack(fill="x", pady=(12, 4))
+        rows = [("Developer", DEVELOPER, None),
+                ("License", "MIT – free and open source", None),
+                ("Built with", f"Python {platform.python_version()}  ·  Tk {self.tk.call('info', 'patchlevel')}", None),
+                ("Settings", CONFIG_DIR, lambda: (os.makedirs(CONFIG_DIR, exist_ok=True), open_folder(CONFIG_DIR)))]
+        if REPO_URL:
+            rows.append(("Project page", REPO_URL.replace("https://", ""), lambda: webbrowser.open(REPO_URL)))
+        for r, (k, v, act) in enumerate(rows):
+            tk.Label(g, text=k, bg=CARD, fg=MUTED, font=(FONT, 10), anchor="w").grid(row=r, column=0, sticky="nw", pady=3, padx=(0, 16))
+            lab = tk.Label(g, text=v, bg=CARD, fg=ACCENT if act else TEXT, font=(FONT, 10), anchor="w",
+                           justify="left", wraplength=300, cursor="hand2" if act else "")
+            lab.grid(row=r, column=1, sticky="w", pady=3)
+            if act:
+                lab.bind("<Button-1>", lambda e, a=act: a())
+        info = "\n".join(f"{k}: {v}" for k, v, _ in [("App", f"{APP} {VERSION}", 0)] + rows + [("System", platform.platform(), 0)])
+        btns = tk.Frame(b, bg=CARD); btns.pack(fill="x", pady=(18, 0))
+        ttk.Button(btns, text="Close", command=d.destroy, width=10).pack(side="right")
+        def copy():
+            self.clipboard_clear(); self.clipboard_append(info); cp.configure(text="Copied")
+        cp = ttk.Button(btns, text="Copy details", command=copy, width=13); cp.pack(side="right", padx=(0, 10))
+        self.about_win = d
+        show()
+
+    def show_help(self):
+        d, b, show = self._dialog(f"How to use {APP}", 520)
+        tk.Label(b, text="How to use", bg=CARD, fg=TEXT, font=(FONT_MED, 15), anchor="w").pack(fill="x")
+        steps = [("Choose a folder", "Browse, paste a path, or right-click a folder → Open in FileSortZip."),
+                 ("Tick the file types", "Only ticked types are packed."),
+                 ("Pick the format", "ZIP, 7Z, RAR, TAR.GZ … in Save as."),
+                 ("Pick how to pack", "By type, by name, one zip with folders, sort into folders, or each subfolder."),
+                 ("Check the preview", "Adjust Naming, Output and Extras if needed."),
+                 ("Click Create", "Your originals are never changed unless you choose Move.")]
+        for i, (h, t) in enumerate(steps, 1):
+            r = tk.Frame(b, bg=CARD); r.pack(fill="x", pady=(10 if i == 1 else 6, 0))
+            tk.Label(r, text=str(i), bg=ACCENT_LT, fg=ACCENT, font=(FONT_MED, 10), width=2).pack(side="left", anchor="n", padx=(0, 12), pady=(1, 0))
+            c = tk.Frame(r, bg=CARD); c.pack(side="left", fill="x", expand=True)
+            tk.Label(c, text=h, bg=CARD, fg=TEXT, font=(FONT_MED, 11), anchor="w").pack(fill="x")
+            tk.Label(c, text=t, bg=CARD, fg=MUTED, font=(FONT, 10), anchor="w", justify="left", wraplength=420).pack(fill="x")
+        tk.Frame(b, bg=LINE, height=1).pack(fill="x", pady=(16, 10))
+        tk.Label(b, text="Shortcuts", bg=CARD, fg=TEXT, font=(FONT_MED, 11), anchor="w").pack(fill="x")
+        g = tk.Frame(b, bg=CARD); g.pack(fill="x", pady=(4, 0))
+        for r, (k, v) in enumerate((("Ctrl+O", "Open folder"), ("F5", "Rescan folder"), ("Ctrl+Enter", "Create"),
+                                    ("Ctrl+Shift+O", "Open output folder"), ("F1", "This help"))):
+            tk.Label(g, text=k, bg=BG, fg=TEXT_2, font=(FONT, 9), padx=6).grid(row=r, column=0, sticky="w", pady=2)
+            tk.Label(g, text=v, bg=CARD, fg=MUTED, font=(FONT, 10)).grid(row=r, column=1, sticky="w", padx=(12, 0), pady=2)
+        ttk.Button(b, text="Close", command=d.destroy, width=10).pack(anchor="e", pady=(18, 0))
+        self.help_win = d
+        show()
 
     # ---------- layout helpers
     def card(self, parent, step, title, icon=None, sub=None):
@@ -987,6 +1145,7 @@ class App(tk.Tk):
         if not os.path.isdir(d):
             self._show_types({}, note="Choose a folder to see its file types")
             self.files, self.scanning = [], False; self.preview_now(); return
+        self._remember(d)
         self.scanning = True
         self.status.config(text="Scanning…", fg=MUTED)
         self.btn.configure(state="disabled")
