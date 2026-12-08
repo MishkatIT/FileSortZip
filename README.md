@@ -2,7 +2,7 @@
 
 **Organize & zip files by extension, by name, or by folder, in one click.**
 
-FileSortZip is a small desktop app for anyone who exports the same work in many formats (designers, photographers, developers) and needs to hand it over neatly. Pick a folder, choose how the files should be grouped, check the live preview, and click **Create package**.
+FileSortZip is a small desktop app for anyone who exports the same work in many formats (designers, photographers, developers) and needs to hand it over neatly. Pick a folder, choose how the files should be grouped, check the live preview, and click **Create**.
 
 ![FileSortZip screenshot](docs/screenshot.png)
 
@@ -86,8 +86,8 @@ On macOS, the python.org installer includes tkinter; with Homebrew run `brew ins
 2. **Tick the file types** you want to include.
 3. **Pick the archive format** in *Save as* (ZIP, 7Z, RAR, TAR.GZ …).
 4. **Pick how to package them** (see the modes above).
-5. **Adjust options** in the Naming / Layout / Output / Extras tabs and watch the preview update.
-6. Click **Create package**. The output folder opens when it is done.
+5. **Adjust options** in the Naming / Output / Extras tabs and watch the preview update. Options that only apply to one mode (like *Move instead of copy*) appear next to that mode.
+6. Click **Create** (it says what it will do, e.g. *Create 7 ZIP files* or *Sort 27 files*). The output folder opens when it is done.
 
 Command line:
 ```
