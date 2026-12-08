@@ -837,7 +837,7 @@ class App(tk.Tk):
         if hasattr(self, "fmt_hint"):
             self.fmt_hint.config(text=("Not used – sorting into folders" if folders
                                        else f"Saved as {FORMATS[fmt][0]}" if ok
-                                       else f"⚠  {fmt} {FORMATS[fmt][2]} – not found"),
+                                       else f"{fmt} {FORMATS[fmt][2]} – not installed"),
                                  foreground=MUTED if ok or folders else ERR)
         tot = 0
         for kind, name, members in items:
