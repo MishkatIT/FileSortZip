@@ -25,7 +25,7 @@ FileSortZip is a small desktop app for anyone who exports the same work in many 
 | **Sort into folders** | No archive: files are copied (or moved) into tidy folders by type or by name |
 | **Zip each subfolder** | Every subfolder becomes its own archive |
 
-**Archive formats:** ZIP, 7Z, RAR, TAR.GZ, TAR.XZ, TAR
+**Archive formats:** ZIP, 7Z, RAR, TAR.GZ, TAR.XZ, TAR, picked in the **Save as** panel. The mode names follow your choice (*RAR by name*, *7Z by type* …), and so does the preview.
 - ZIP and the TAR formats are built in.
 - 7Z needs [7-Zip](https://www.7-zip.org/) installed; RAR needs [WinRAR](https://www.rarlab.com/) installed. FileSortZip finds them automatically and tells you if one is missing.
 
@@ -85,8 +85,9 @@ On macOS, the python.org installer includes tkinter; with Homebrew run `brew ins
 1. **Choose a folder**: use *Browse…*, right-click a folder → *Open in FileSortZip*, or pass a path on the command line.
 2. **Tick the file types** you want to include.
 3. **Pick how to package them** (see the modes above).
-4. **Adjust options** in the Naming / Layout / Output / Extras tabs and watch the preview update.
-5. Click **Create package**. The output folder opens when it is done.
+4. **Pick the archive format** in *Save as* (ZIP, 7Z, RAR, TAR.GZ …).
+5. **Adjust options** in the Naming / Layout / Output / Extras tabs and watch the preview update.
+6. Click **Create package**. The output folder opens when it is done.
 
 Command line:
 ```

@@ -58,6 +58,9 @@ FORMATS = {
     "TAR":    (".tar",    None,      ""),
 }
 NEEDS_TOOL = {"7Z", "RAR"}
+FORMAT_INFO = {"ZIP": "Universal", "7Z": "Smallest", "RAR": "WinRAR",
+               "TAR.GZ": "Linux / Mac", "TAR.XZ": "Smaller tar", "TAR": "Uncompressed"}
+MISSING_INFO = {"7Z": "Needs 7-Zip", "RAR": "Needs WinRAR"}
 
 
 def format_ok(fmt):
@@ -83,13 +86,19 @@ ACCENT, ACCENT_DK, ACCENT_LT = "#2F4B9A", "#243B7A", "#E8EDFB"
 OK = "#1E8E5A"
 FONT = "Segoe UI"
 
-MODES = [
-    ("by_format",  "Zip by type",          "One archive per file type\nNAME_AI.zip, NAME_PNG.zip …"),
-    ("by_design",  "Zip by name",          "Same name, different types\nlogo.ai + logo.png → logo.zip"),
-    ("package",    "One package",          "Everything in a single archive,\norganised inside"),
-    ("folders",    "Sort into folders",    "No zip – files copied or moved\ninto tidy folders"),
-    ("subfolders", "Zip each subfolder",   "Every subfolder of the source\nbecomes its own archive"),
+MODES = [   # {A} = chosen format (Zip, RAR, 7Z …), {ext} = its extension
+    ("by_format",  "{A} by type",          "One {A} per file type\nNAME_AI{ext}, NAME_PNG{ext} …"),
+    ("by_design",  "{A} by name",          "Same name, different types\nlogo.ai + logo.png → logo{ext}"),
+    ("package",    "One {A} package",      "Everything in a single {A},\norganised inside"),
+    ("folders",    "Sort into folders",    "No archive – files copied or moved\ninto tidy folders"),
+    ("subfolders", "{A} each subfolder",   "Every subfolder of the source\nbecomes its own {A}"),
 ]
+
+
+def mode_text(text, fmt):
+    word = "Zip" if fmt == "ZIP" else fmt
+    return text.replace("{A}", word).replace("{ext}", FORMATS.get(fmt, FORMATS["ZIP"])[0])
+
 DEFAULTS = dict(folder="", mode="by_design", prefix="", suffix="", add_date=False,
                 package_layout="By format", folder_layout="By format", move=False,
                 readme=True, note="", out_mode="inside", out_custom="", conflict="Add number",
@@ -340,7 +349,7 @@ class App(tk.Tk):
         W, H = 1200, 800
         x = max(0, (self.winfo_screenwidth() - W) // 2); y = max(0, (self.winfo_screenheight() - H) // 2 - 20)
         self.geometry(f"{W}x{H}+{x}+{y}"); self.minsize(1060, 740); self.configure(bg=BG)
-        self._style(); self._vars(); self._build()
+        self._style(); self._vars(); self._build(); self.paint_formats()
         if self.s["folder"] and os.path.isdir(self.s["folder"]):
             self.after(50, self.scan)
         self.protocol("WM_DELETE_WINDOW", self.close)
@@ -489,6 +498,7 @@ class App(tk.Tk):
             l1 = tk.Label(t, text=title, bg=CARD, fg=TEXT, font=(FONT, 10, "bold"), anchor="w")
             l2 = tk.Label(t, text=desc.replace(chr(10), " "), bg=CARD, fg=MUTED, font=(FONT, 9), justify="left",
                           anchor="nw", wraplength=190)
+            l1.template, l2.template = title, desc.replace(chr(10), " ")
             l1.pack(fill="x", padx=12, pady=(10, 0)); l2.pack(fill="both", expand=True, padx=12, pady=(2, 10))
             t.bind("<Configure>", lambda e, lab=l2: lab.configure(wraplength=max(80, e.width - 26)))
             for w in (t, l1, l2):
@@ -496,8 +506,30 @@ class App(tk.Tk):
             self.mode_tiles[key] = (t, l1, l2)
         self.v["mode"].trace_add("write", lambda *_: self.paint_modes())
 
-        # 4 options (tabs)
-        c, b, _ = self.card(right, "STEP 4", "Options"); c.pack(side="bottom", fill="x", pady=(12, 0))
+        # 4 archive format
+        c, b, head = self.card(left, "STEP 4", "Save as"); c.pack(fill="x", pady=(12, 0))
+        self.fmt_hint = ttk.Label(head, text="", style="Muted.TLabel")
+        self.fmt_hint.pack(side="right")
+        grid = tk.Frame(b, bg=CARD); grid.pack(fill="x")
+        self.fmt_tiles = {}
+        for i, fmt in enumerate(FORMATS):
+            ok = format_ok(fmt)
+            t = tk.Frame(grid, bg=CARD, highlightthickness=1, highlightbackground=LINE,
+                         cursor="hand2" if ok else "arrow")
+            t.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 6, 0))
+            grid.columnconfigure(i, weight=1, uniform="f")
+            l1 = tk.Label(t, text=fmt, bg=CARD, fg=TEXT if ok else "#A0A6B2", font=(FONT, 10, "bold"))
+            l2 = tk.Label(t, text=FORMAT_INFO[fmt] if ok else MISSING_INFO[fmt], bg=CARD,
+                          fg=MUTED if ok else "#B0B5BF", font=(FONT, 8))
+            l1.pack(padx=4, pady=(8, 0)); l2.pack(padx=4, pady=(0, 8))
+            if ok:
+                for w in (t, l1, l2):
+                    w.bind("<Button-1>", lambda _e, k=fmt: self.v["archive"].set(k))
+            self.fmt_tiles[fmt] = (t, l1, l2, ok)
+        self.v["archive"].trace_add("write", lambda *_: self.paint_formats())
+
+        # 5 options (tabs)
+        c, b, _ = self.card(right, "STEP 5", "Options"); c.pack(side="bottom", fill="x", pady=(12, 0))
         nb = ttk.Notebook(b); nb.pack(fill="both", expand=True)
         nb.add(self.tab_naming(nb), text="Naming")
         nb.add(self.tab_layout(nb), text="Layout")
@@ -574,11 +606,6 @@ class App(tk.Tk):
         ttk.Button(r, text="Choose…", style="Ghost.TButton", command=self.pick_out).pack(side="left", padx=(8, 0))
         self._row(f, "If it exists", lambda r: ttk.Combobox(r, textvariable=self.v["conflict"], state="readonly",
                   values=["Add number", "Overwrite", "Skip"], width=18))
-        r = ttk.Frame(f, style="Card.TFrame"); r.pack(fill="x", pady=5)
-        ttk.Label(r, text="Archive format", style="Card.TLabel", width=16).pack(side="left")
-        ttk.Combobox(r, textvariable=self.v["archive"], state="readonly", values=list(FORMATS), width=18).pack(side="left")
-        self.fmt_hint = ttk.Label(r, text="", style="Muted.TLabel")
-        self.fmt_hint.pack(side="left", padx=(10, 0))
         self._row(f, "Compression", lambda r: ttk.Combobox(r, textvariable=self.v["compression"], state="readonly",
                   values=["Maximum", "Normal", "None (fastest)"], width=18), "PNG/PDF barely shrink")
         return f
@@ -601,6 +628,16 @@ class App(tk.Tk):
             bg = ACCENT_LT if on else CARD
             t.configure(bg=bg, highlightbackground=ACCENT if on else LINE, highlightthickness=2 if on else 1)
             l1.configure(bg=bg, fg=ACCENT if on else TEXT); l2.configure(bg=bg)
+
+    def paint_formats(self):
+        cur = self.v["archive"].get()
+        for t, l1, l2 in self.mode_tiles.values():          # "Zip by name" -> "RAR by name" …
+            l1.configure(text=mode_text(l1.template, cur)); l2.configure(text=mode_text(l2.template, cur))
+        for k, (t, l1, l2, ok) in self.fmt_tiles.items():
+            on = k == cur
+            bg = ACCENT_LT if on else CARD
+            t.configure(bg=bg, highlightbackground=ACCENT if on else LINE, highlightthickness=2 if on else 1)
+            l1.configure(bg=bg, fg=ACCENT if on else (TEXT if ok else "#A0A6B2")); l2.configure(bg=bg)
 
     def browse(self):
         d = filedialog.askdirectory(initialdir=self.v["folder"].get() or os.path.expanduser("~"))
@@ -663,8 +700,8 @@ class App(tk.Tk):
         fmt = self.s.get("archive", "ZIP")
         ok = format_ok(fmt)
         if hasattr(self, "fmt_hint"):
-            hint = {"ZIP": "opens everywhere", "TAR.GZ": "Linux / macOS", "TAR.XZ": "smallest tar", "TAR": "no compression"}
-            self.fmt_hint.config(text=(hint.get(fmt, "found on this computer") if ok else f"⚠  {FORMATS[fmt][2]} – not found"),
+            self.fmt_hint.config(text=(f"Files will be saved as {FORMATS[fmt][0]}" if ok
+                                       else f"⚠  {fmt} {FORMATS[fmt][2]} – not found"),
                                  foreground=MUTED if ok else "#B42318")
         tot = 0
         for kind, name, members in items:
