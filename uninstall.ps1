@@ -23,6 +23,7 @@ foreach ($lnk in @(
 
 foreach ($base in 'HKCU:\Software\Classes\Directory\shell',
                   'HKCU:\Software\Classes\Directory\Background\shell',
+                  'HKCU:\Software\Classes\DesktopBackground\shell',
                   'HKCU:\Software\Classes\*\shell') {
     $key = "$base\$AppName"
     if (Test-Path -LiteralPath $key) {

@@ -117,6 +117,7 @@ if (-not $NoContextMenu) {
     $entries = [ordered]@{
         'HKCU:\Software\Classes\Directory\shell'            = '%1'   # right-click a folder
         'HKCU:\Software\Classes\Directory\Background\shell' = '%V'   # right-click inside a folder
+        'HKCU:\Software\Classes\DesktopBackground\shell'          = '%V'   # right-click the desktop
         'HKCU:\Software\Classes\*\shell'                    = '%1'   # right-click a file
     }
     foreach ($base in $entries.Keys) {
