@@ -1,0 +1,7 @@
+Windows Registry Editor Version 5.00
+
+; Windows 11: show the full classic right-click menu (no "Show more options").
+; Sign out and back in, or restart Explorer, to apply.
+
+[HKEY_CURRENT_USER\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32]
+@=""

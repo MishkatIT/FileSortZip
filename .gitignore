@@ -1,0 +1,14 @@
+# Per-user settings written by the app
+settings.json
+
+# Python
+__pycache__/
+*.py[cod]
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Output the app creates when run inside this folder
+_Packaged/
