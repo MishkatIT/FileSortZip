@@ -32,7 +32,7 @@ To add shortcuts and the right-click menu, put the exe next to `install.ps1` (or
 |---|---|
 | **Zip by type** | One archive per extension: `Brand_AI.zip`, `Brand_PNG.zip`, `Brand_SVG.zip` |
 | **Zip by name** | Same name, different types, one archive: `logo.ai` + `logo.png` + `logo.svg` → `logo.zip` |
-| **One zip package** | Everything in one archive, organised inside by type, by name, or flat |
+| **One zip with folders** | One archive that extracts into folders: `AI/`, `PNG/`, `SVG/` (by type), `logo/` (by name), or no folders |
 | **Sort into folders** | No archive. Files are copied (or moved) into folders by type or by name |
 | **Zip each subfolder** | Every subfolder becomes its own archive |
 

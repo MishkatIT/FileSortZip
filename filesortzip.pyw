@@ -145,7 +145,7 @@ WINDOW_ICONS = {   # exact-size window/taskbar icons on a 4px grid, PNG base64
 MODES = [   # {A} = chosen format (Zip, RAR, 7Z …), {ext} = its extension
     ("by_format",  "{A} by type",          "One {A} per file type,\nlike NAME_PNG{ext}"),
     ("by_name",    "{A} by name",          "logo.ai + logo.png\n→ logo{ext}"),
-    ("package",    "One {A} package",      "Everything in one {A},\nsorted inside"),
+    ("package",    "One {A} with folders", "One {A} that extracts into\nfolders by type or name"),
     ("folders",    "Sort into folders",    "No archive, files copied\nor moved into folders"),
     ("subfolders", "{A} each subfolder",   "Each subfolder becomes\nits own {A}"),
 ]
@@ -295,7 +295,8 @@ class Packager:
             inner = {"By type": lambda p: f"{ext_of(p)}/{os.path.basename(p)}",
                      "By name": lambda p: f"{stem_of(p)}/{os.path.basename(p)}",
                      "Flat": lambda p: os.path.basename(p)}.get(lay, lambda p: os.path.basename(p))
-            return [("zip", f"{pre}_Package{tag}.zip", [(p, inner(p)) for p in files])] if files else []
+            members = sorted(((p, inner(p)) for p in files), key=lambda m: m[1].lower())
+            return [("zip", f"{pre}_Package{tag}.zip", members)] if files else []
         if mode == "folders":
             key = ext_of if s["folder_layout"] == "By type" else stem_of
             return [("dir", k, [(p, os.path.basename(p)) for p in v]) for k, v in group(key).items()]
@@ -773,6 +774,7 @@ class App(tk.Tk):
         self.tree.pack(side="left", fill="both", expand=True); sb.pack(side="right", fill="y")
         self.tree.tag_configure("out", font=(FONT_MED, 10), foreground=TEXT)
         self.tree.tag_configure("file", foreground=MUTED)
+        self.tree.tag_configure("dir", foreground=TEXT_2)
         self.summary = ttk.Label(b, text="", style="Muted.TLabel")          # packed before the list so it never gets cut
         self.summary.pack(side="bottom", anchor="w", pady=(8, 0), before=tv)
         tk.Frame(b, bg=LINE, height=1).pack(side="bottom", fill="x", pady=(8, 0), before=tv)
@@ -891,9 +893,9 @@ class App(tk.Tk):
             tk.Label(box, text=text, bg=CARD, fg=MUTED, font=(FONT, 10), anchor="w", justify="left").pack(
                 fill="x", padx=4, pady=(8, 4))
         if cur == "package":
-            small("Inside the package")
-            ttk.Combobox(box, textvariable=self.v["package_layout"], state="readonly",
-                         values=["By type", "By name", "Flat"], width=14).pack(anchor="w", padx=4)
+            small("Folders inside")
+            for val, text in (("By type", "By type    AI/  PNG/"), ("By name", "By name   logo/"), ("Flat", "No folders")):
+                ttk.Radiobutton(box, text=text, value=val, variable=self.v["package_layout"]).pack(anchor="w", padx=2)
         elif cur == "folders":
             small("Group folders")
             ttk.Combobox(box, textvariable=self.v["folder_layout"], state="readonly",
@@ -909,7 +911,7 @@ class App(tk.Tk):
             tag_ok = cur != "folders"
             self.suffix_entry.configure(state="normal" if tag_ok else "disabled")
             self.date_check.configure(state="normal" if tag_ok else "disabled")
-            self.naming_note.configure(text="The prefix starts “by type” and “package” names"
+            self.naming_note.configure(text="The prefix starts “by type” and “with folders” names"
                                        if tag_ok else "Sorted files keep their own names")
         if hasattr(self, "fmt_tiles"):
             self.paint_formats()
@@ -939,9 +941,15 @@ class App(tk.Tk):
         for v in self.ext_vars.values():
             v.set(val)
 
+    def _nodes(self, parent=""):
+        for i in self.tree.get_children(parent):
+            yield i
+            yield from self._nodes(i)
+
     def expand(self, val):
-        for i in self.tree.get_children():
-            self.tree.item(i, open=val)
+        for i in self._nodes():
+            if self.tree.get_children(i):
+                self.tree.item(i, open=val)
 
     def _folder_typed(self):
         if self._folder_job:
@@ -1058,7 +1066,7 @@ class App(tk.Tk):
         rebuild = sig != self._tree_sig
         if rebuild:
             self._tree_sig = sig
-            was_open = {self.tree.item(i, "text") for i in self.tree.get_children() if self.tree.item(i, "open")}
+            was_open = {i for i in self._nodes() if self.tree.item(i, "open")}
             first = self._tree_sig is not None and bool(was_open or self.tree.get_children())
             top = self.tree.yview()[0]
             self.tree.delete(*self.tree.get_children())
@@ -1074,10 +1082,29 @@ class App(tk.Tk):
             size = sum(self.size_of(src) for src, _ in members); tot += size
             if i >= MAX_ROWS or not rebuild:
                 continue                       # counted in the total, not drawn
-            node = self.tree.insert("", "end", text=name, values=(fmt if kind == "zip" else "Folder", len(members), human(size)),
-                                    open=(name in was_open) if first else len(items) <= 2, tags=("out",))
-            for src, inner in members[:MAX_ROWS]:
-                self.tree.insert(node, "end", text=inner, values=(ext_of(src), "", human(self.size_of(src))), tags=("file",))
+            oid = f"o|{name}"
+            node = self.tree.insert("", "end", iid=oid, text=name, values=(fmt if kind == "zip" else "Folder", len(members), human(size)),
+                                    open=(oid in was_open) if first else len(items) <= 2, tags=("out",))
+            shown = sorted(((src, inner.replace(os.sep, "/")) for src, inner in members[:MAX_ROWS]), key=lambda m: m[1].lower())
+            dcount, dsize, dirs = {}, {}, {}
+            for src, inner in shown:                 # files and bytes held by each inner folder
+                parts = inner.split("/")[:-1]
+                for n in range(1, len(parts) + 1):
+                    d = "/".join(parts[:n])
+                    dcount[d] = dcount.get(d, 0) + 1; dsize[d] = dsize.get(d, 0) + self.size_of(src)
+            def folder_node(d):
+                if not d:
+                    return node
+                if d not in dirs:
+                    par, _, leaf = d.rpartition("/")
+                    did = f"d|{name}|{d}"
+                    dirs[d] = self.tree.insert(folder_node(par), "end", iid=did, text=f"{leaf}/",
+                                               values=("Folder", dcount[d], human(dsize[d])),
+                                               open=did in was_open, tags=("dir",))
+                return dirs[d]
+            for src, inner in shown:
+                d, _, base = inner.rpartition("/")
+                self.tree.insert(folder_node(d), "end", text=base, values=(ext_of(src), "", human(self.size_of(src))), tags=("file",))
             if len(members) > MAX_ROWS:
                 self.tree.insert(node, "end", text=f"… and {len(members) - MAX_ROWS:,} more", values=("", "", ""), tags=("file",))
             if kind == "zip" and self.s["readme"]:

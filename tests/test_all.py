@@ -105,22 +105,40 @@ section("Step 3 × 4 · every format with every mode")
 fmts = [f for f in m.FORMATS if m.format_ok(f)]
 for fmt in fmts:
     ext = m.FORMATS[fmt][0]
-    d, made = run(f"name_{fmt}", archive=fmt, mode="by_name", prefix="ACME", suffix="", add_date=False, readme=True)
+    d, made = run(f"name_{fmt}", archive=fmt, mode="by_name", prefix="Studio", suffix="", add_date=False, readme=True)
     check(made == sorted(f"{n}{ext}" for n in ("banner", "icon", "logo")), f"{fmt} by name -> {made}")
     check(listing(os.path.join(d, "logo" + ext)) == ["README.txt", "logo.ai", "logo.png", "logo.svg"], f"{fmt} logo{ext} has all 3 types + README")
     d, made = run(f"type_{fmt}", mode="by_format")
-    check(made == sorted(f"ACME_{t}{ext}" for t in ("AI", "JPG", "PNG", "SVG")), f"{fmt} by type -> {made}")
-    check(listing(os.path.join(d, "ACME_PNG" + ext)) == ["README.txt", "icon.png", "logo.png"], f"{fmt} ACME_PNG{ext} holds both PNGs")
+    check(made == sorted(f"Studio_{t}{ext}" for t in ("AI", "JPG", "PNG", "SVG")), f"{fmt} by type -> {made}")
+    check(listing(os.path.join(d, "Studio_PNG" + ext)) == ["README.txt", "icon.png", "logo.png"], f"{fmt} Studio_PNG{ext} holds both PNGs")
     for lay, expect in (("By type", "PNG/logo.png"), ("By name", "logo/logo.png"), ("Flat", "logo.png")):
         d, made = run(f"pkg_{fmt}_{lay}", mode="package", package_layout=lay)
-        inside = listing(os.path.join(d, f"ACME_Package{ext}"))
-        check(made == [f"ACME_Package{ext}"] and expect in inside, f"{fmt} one package, inside {lay}: has {expect}")
+        inside = listing(os.path.join(d, f"Studio_Package{ext}"))
+        check(made == [f"Studio_Package{ext}"] and expect in inside, f"{fmt} one package, inside {lay}: has {expect}")
     d, made = run(f"sub_{fmt}", mode="subfolders", recursive=False)
     check(made == sorted([f"Print{ext}", f"Social{ext}"]), f"{fmt} each subfolder (without ticking subfolders) -> {made}")
     check("cover.png" in listing(os.path.join(d, f"Social{ext}")), f"{fmt} Social{ext} contains cover.png")
 if not m.format_ok("7Z"):
     setv(archive="7Z", mode="by_name")
     check(str(app.btn["state"]) == "disabled" and "not installed" in app.fmt_hint.cget("text"), "7Z without 7-Zip: tile disabled, button off, note shown")
+
+section("One zip with folders · extracts into folders")
+setv(archive="ZIP", readme=False)
+check(app.mode_tiles["package"][1].cget("text") == "One Zip with folders", f"tile name: '{app.mode_tiles['package'][1].cget('text')}'")
+for lay, dirs in (("By type", ["AI", "JPG", "PNG", "SVG"]), ("By name", ["banner", "icon", "logo"])):
+    d, made = run("unz_" + lay, mode="package", package_layout=lay)
+    ex = os.path.join(d, "extracted"); zipfile.ZipFile(os.path.join(d, made[0])).extractall(ex)
+    check(sorted(os.listdir(ex)) == dirs and all(os.path.isdir(os.path.join(ex, x)) for x in dirs),
+          f"{lay}: extracting gives folders {sorted(os.listdir(ex))}")
+    top = app.tree.get_children()[0]
+    shown = [app.tree.item(i, "text") for i in app.tree.get_children(top)]
+    check(shown == [x + "/" for x in dirs], f"{lay}: preview shows folders {shown}")
+    app.expand(True)
+    check(all(app.tree.item(i, "open") for i in app.tree.get_children(top)), f"{lay}: Expand all opens the inner folders")
+d, made = run("unz_flat", mode="package", package_layout="Flat")
+check(listing(os.path.join(d, made[0])) == sorted(["banner.jpg", "icon.ai", "icon.png", "icon.svg", "logo.ai", "logo.png", "logo.svg"]),
+      "No folders: files at the top of the zip")
+setv(readme=True)
 
 section("Sort into folders")
 setv(archive="ZIP")
@@ -152,7 +170,7 @@ check(made == [f"Client_Package_v2_{today}.zip"], f"package name -> {made}")
 d, made = run("naming_name", mode="by_name")
 check("logo_v2_%s.zip" % today in made, "by name uses suffix + date (no prefix)")
 check(str(app.prefix_entry["state"]) == "disabled", "prefix field off in by-name mode")
-setv(prefix="ACME", suffix="", add_date=False)
+setv(prefix="Studio", suffix="", add_date=False)
 
 # ---------------------------------------------------------------- output
 section("Output · location, conflicts, compression")
