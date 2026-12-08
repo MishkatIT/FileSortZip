@@ -16,7 +16,8 @@ from tkinter import ttk, filedialog, messagebox
 APP = "FileSortZip"
 VERSION = "1.0.0"
 DEVELOPER = "Mishkatul Islam"
-REPO_URL = ""            # project page, shown in Help once the repository is public
+DEV_LINKS = {"GitHub": "https://github.com/MishkatIT", "LinkedIn": "https://www.linkedin.com/in/miskat141/"}      # shown under the developer's name in About when filled in
+REPO_URL = "https://github.com/MishkatIT/FileSortZip"            # project page, shown in Help once the repository is public
 HERE = os.path.dirname(os.path.abspath(__file__))
 if sys.platform.startswith("win"):
     CONFIG_DIR = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), APP)
@@ -769,8 +770,10 @@ class App(tk.Tk):
                  bg=CARD, fg=TEXT_2, font=(FONT, 11), anchor="w", justify="left", wraplength=400).pack(fill="x", pady=(16, 14))
         tk.Frame(b, bg=LINE, height=1).pack(fill="x")
         g = tk.Frame(b, bg=CARD); g.pack(fill="x", pady=(12, 4))
-        rows = [("Developer", DEVELOPER, None),
-                ("License", "MIT – free and open source", None),
+        rows = [("Developer", DEVELOPER, None)]
+        rows += [(k, u.split("://")[-1].replace("www.", "").rstrip("/"), lambda u=u: webbrowser.open(u))
+                 for k, u in DEV_LINKS.items() if u]
+        rows += [("License", "MIT – free and open source", None),
                 ("Built with", f"Python {platform.python_version()}  ·  Tk {self.tk.call('info', 'patchlevel')}", None),
                 ("Settings", CONFIG_DIR, lambda: (os.makedirs(CONFIG_DIR, exist_ok=True), open_folder(CONFIG_DIR)))]
         if REPO_URL:

@@ -120,7 +120,7 @@ Settings live in `%APPDATA%\FileSortZip\settings.json` on Windows and `~/.config
 Needs Python 3.8 or newer with tkinter. There are no packages to install.
 
 ```bash
-git clone https://github.com/OWNER/FileSortZip.git
+git clone https://github.com/MishkatIT/FileSortZip.git
 cd FileSortZip
 python filesortzip.pyw                 # Windows: pythonw filesortzip.pyw (no console)
 python3 filesortzip.pyw ~/Exports      # macOS / Linux, optional start folder
@@ -164,6 +164,10 @@ tests/test_all.py        end-to-end test suite
 extras/                  .reg files for the Windows 11 classic menu
 docs/screenshot.png      the screenshot above
 ```
+
+## Developer
+
+Made by **Mishkatul Islam**: [GitHub](https://github.com/MishkatIT) · [LinkedIn](https://www.linkedin.com/in/miskat141/)
 
 ## Contributing
 
