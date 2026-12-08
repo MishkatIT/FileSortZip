@@ -5,6 +5,11 @@ settings.json
 __pycache__/
 *.py[cod]
 
+# Build output (the exe is published on GitHub Releases)
+build/
+dist/
+*.spec
+
 # OS
 Thumbs.db
 desktop.ini

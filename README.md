@@ -1,127 +1,163 @@
 # FileSortZip
 
-**Organize & zip files by extension, by name, or by folder, in one click.**
+**Sort exported files into zips or folders by type, by name or by subfolder, with a live preview before anything is written.**
 
-FileSortZip is a small desktop app for anyone who exports the same work in many formats (designers, photographers, developers) and needs to hand it over neatly. Pick a folder, choose how the files should be grouped, check the live preview, and click **Create**.
+If you export the same work in several formats (AI, EPS, PDF, PNG, SVG …), the folder fills up fast. FileSortZip turns that folder into neat, named archives or folders that are ready to send.
 
-![FileSortZip screenshot](docs/screenshot.png)
+![FileSortZip](docs/screenshot.png)
 
-- Free and open source (MIT)
-- Pure Python + tkinter: no packages to install
-- Works on Windows (with an installer and right-click menu), macOS and Linux
-- Never deletes or changes your original files (unless you choose *Move*)
+- **Windows app:** one `FileSortZip.exe`, with no Python and no admin rights needed
+- Runs from source on Windows, macOS and Linux (Python 3.8+, standard library only)
+- Adds **Open in FileSortZip** to the Windows right-click menu
+- Your original files are never changed or deleted, unless you choose *Move*
+- Free and open source ([MIT](LICENSE))
 
 ---
 
-## Features
+## Download
 
-**Five ways to package**
+**Windows:** get `FileSortZip.exe` from the [latest release](../../releases/latest) and run it.
 
-| Mode | What you get |
+To add shortcuts and the right-click menu, put the exe next to `install.ps1` (or download the source zip and the exe into one folder) and double-click **`Install.bat`**. See [Install](#install-windows) below.
+
+> Windows SmartScreen may warn about an unsigned app the first time. Click **More info → Run anyway**, or build the exe yourself (see [Build the exe](#build-the-exe)).
+
+---
+
+## What it does
+
+### Five ways to package
+
+| Mode | Result |
 |---|---|
-| **Zip by type** | One archive per file extension: `FileSortZip_AI.zip`, `FileSortZip_PNG.zip`, `FileSortZip_SVG.zip` … |
-| **Zip by name** | Files with the same name but different types go together: `logo.ai` + `logo.png` + `logo.svg` → `logo.zip` |
-| **One package** | Everything in a single archive, organised inside by type, by name, or flat |
-| **Sort into folders** | No archive: files are copied (or moved) into tidy folders by type or by name |
+| **Zip by type** | One archive per extension: `Brand_AI.zip`, `Brand_PNG.zip`, `Brand_SVG.zip` |
+| **Zip by name** | Same name, different types, one archive: `logo.ai` + `logo.png` + `logo.svg` → `logo.zip` |
+| **One zip package** | Everything in one archive, organised inside by type, by name, or flat |
+| **Sort into folders** | No archive. Files are copied (or moved) into folders by type or by name |
 | **Zip each subfolder** | Every subfolder becomes its own archive |
 
-**Archive formats:** ZIP, 7Z, RAR, TAR.GZ, TAR.XZ, TAR, picked in the **Save as** panel. The mode names follow your choice (*RAR by name*, *7Z by type* …), and so does the preview.
-- ZIP and the TAR formats are built in.
-- 7Z needs [7-Zip](https://www.7-zip.org/) installed; RAR needs [WinRAR](https://www.rarlab.com/) installed. FileSortZip finds them automatically and tells you if one is missing.
+### Archive formats
 
-**Options**
-- **Naming:** prefix (guessed from your file names), suffix/version (`v2`, `Final`), today's date
-- **Output:** a `_Packaged` folder inside the source folder, or any folder you choose
-- **If a file already exists:** add a number (`logo_2.zip`), overwrite, or skip
-- **Compression:** Maximum, Normal, or None (fastest)
-- **README.txt** inside each archive with the file list and your own note
-- **Filters:** tick the file types to include, skip names with patterns like `*proof*, *.tmp`, include subfolders
-- **Live preview** of every archive/folder, its files and sizes, before anything is written
-- **Remembers your choices:** every option is saved as you change it and restored next time
+Pick one in **Save as**: **ZIP, 7Z, RAR, TAR.GZ, TAR.XZ, TAR**. The mode names and the preview follow your choice (*RAR by name*, *7Z by type* …).
 
----
-
-## Install
-
-### Windows
-
-1. **Install Python 3.8 or newer** from [python.org/downloads](https://www.python.org/downloads/).
-   In the installer keep **"tcl/tk and IDLE"** ticked (it is on by default).
-2. **Download FileSortZip:** click **Code → Download ZIP** on this page and unzip it somewhere permanent, e.g. `C:\Tools\FileSortZip`, or clone it:
-   ```
-   git clone https://github.com/OWNER/FileSortZip.git
-   ```
-3. **Double-click `Install.bat`.**
-   It creates Start Menu and Desktop shortcuts and adds **"Open in FileSortZip"** to the right-click menu for files, folders and folder backgrounds. No admin rights needed; it only changes your own user account.
-
-**Windows 11 right-click menu.** Windows 11 hides extra entries under *Show more options* (or **Shift + right-click**). To show FileSortZip in the first menu, install with:
-```
-Install.bat -ClassicMenu
-```
-This switches your whole right-click menu to the classic (Windows 10 style) menu. Undo it any time with `Uninstall.bat -RestoreMenu`, or the files in [`extras/`](extras/).
-
-**Installer options** (for `Install.bat` or `install.ps1`)
-
-| Option | Effect |
+| Format | Needs |
 |---|---|
-| `-NoDesktop` | Don't create a Desktop shortcut |
-| `-NoContextMenu` | Don't add the right-click menu |
-| `-ClassicMenu` | Windows 11: use the full classic right-click menu |
+| ZIP, TAR, TAR.GZ, TAR.XZ | Nothing, built in |
+| 7Z | [7-Zip](https://www.7-zip.org/) installed |
+| RAR | [WinRAR](https://www.rarlab.com/) installed |
 
-### macOS / Linux
+FileSortZip finds 7-Zip and WinRAR automatically and tells you when one is missing.
 
-```bash
-git clone https://github.com/OWNER/FileSortZip.git
-cd FileSortZip
-python3 filesortzip.pyw            # or: python3 filesortzip.pyw ~/path/to/folder
-```
-On Linux you may need tkinter first: `sudo apt install python3-tk` (Debian/Ubuntu) or `sudo dnf install python3-tkinter` (Fedora).
-On macOS, the python.org installer includes tkinter; with Homebrew run `brew install python-tk`.
+### Options
+
+- **Naming:** a prefix (guessed from your file names), a suffix or version (`v2`, `Final`) and today's date
+- **Output:** a `_Packaged` folder inside the source folder, or any folder you choose
+- **Existing files:** add a number (`logo_2.zip`), overwrite, or skip
+- **Compression:** maximum, normal, or none
+- **README.txt** inside each archive, listing the files plus an optional note
+- **Filters:** tick the file types to include, skip patterns like `*proof*, *.tmp`, include subfolders or existing archives
+- **Live preview** of every archive or folder, with file counts and sizes
+- **Remembers everything:** options are saved as you change them
+
+Large folders are scanned in the background. Folders like `node_modules`, `.git` and `venv` are skipped, so the window never freezes.
 
 ---
 
 ## Use
 
-1. **Choose a folder**: use *Browse…*, right-click a folder → *Open in FileSortZip*, or pass a path on the command line.
-2. **Tick the file types** you want to include.
-3. **Pick the archive format** in *Save as* (ZIP, 7Z, RAR, TAR.GZ …).
-4. **Pick how to package them** (see the modes above).
-5. **Adjust options** in the Naming / Output / Extras tabs and watch the preview update. Options that only apply to one mode (like *Move instead of copy*) appear next to that mode.
-6. Click **Create** (it says what it will do, e.g. *Create 7 ZIP files* or *Sort 27 files*). The output folder opens when it is done.
+1. **Choose a folder.** Click *Browse*, paste a path, or right-click a folder and pick *Open in FileSortZip*.
+2. **Tick the file types** to include.
+3. **Pick the format** in *Save as*: ZIP, 7Z, RAR …
+4. **Pick a mode.** Options that belong to one mode, like *Move instead of copy*, appear next to it.
+5. **Check the preview**, then adjust Naming, Output or Extras if needed.
+6. **Click the main button.** It names the result, for example *Create 7 ZIP files* or *Sort 27 files*. The output folder opens when it is done.
 
-Command line:
+From the command line:
+
 ```
-pythonw filesortzip.pyw "D:\Exports\Brand Kit"     # Windows, no console window
-python3 filesortzip.pyw ~/Exports/BrandKit          # macOS / Linux
+FileSortZip.exe "D:\Exports\Brand Kit"
 ```
-Passing a file instead of a folder opens the folder that file is in.
+
+Passing a file instead of a folder opens the folder that contains it.
 
 ---
 
-## Uninstall (Windows)
+## Install (Windows)
 
-Double-click **`Uninstall.bat`**. This removes the shortcuts and the right-click entries. Add `-RestoreMenu` to also switch back to the normal Windows 11 menu. Then delete the FileSortZip folder.
+`Install.bat` adds Start Menu and Desktop shortcuts and the **Open in FileSortZip** right-click entry for files, folders and folder backgrounds. It changes only your own user account and needs no admin rights.
 
-Settings are stored in `%APPDATA%\FileSortZip\settings.json` (Windows) or `~/.config/FileSortZip/settings.json` (macOS/Linux); delete that folder to reset everything.
+- If `FileSortZip.exe` sits next to `install.ps1` (or in `dist\`), the shortcuts open the exe.
+- Otherwise the installer looks for Python and runs `filesortzip.pyw`.
+
+| Option | Effect |
+|---|---|
+| `-NoDesktop` | No Desktop shortcut |
+| `-NoContextMenu` | No right-click entry |
+| `-ClassicMenu` | Windows 11: switch to the full classic right-click menu |
+
+**Windows 11 right-click menu.** Windows 11 hides extra entries under *Show more options* (or **Shift + right-click**). `Install.bat -ClassicMenu` switches your whole right-click menu back to the Windows 10 style, so the entry shows straight away. Undo it with `Uninstall.bat -RestoreMenu`, or with the `.reg` files in [`extras/`](extras/).
+
+### Uninstall
+
+Double-click **`Uninstall.bat`** to remove the shortcuts and the right-click entries. Add `-RestoreMenu` to switch back to the Windows 11 menu too. Then delete the folder.
+
+Settings live in `%APPDATA%\FileSortZip\settings.json` on Windows and `~/.config/FileSortZip/settings.json` on macOS and Linux. Delete that file to reset.
+
+---
+
+## Run from source
+
+Needs Python 3.8 or newer with tkinter. There are no packages to install.
+
+```bash
+git clone https://github.com/OWNER/FileSortZip.git
+cd FileSortZip
+python filesortzip.pyw                 # Windows: pythonw filesortzip.pyw (no console)
+python3 filesortzip.pyw ~/Exports      # macOS / Linux, optional start folder
+```
+
+- **Windows:** the python.org installer includes tkinter; keep *tcl/tk and IDLE* ticked.
+- **Linux:** `sudo apt install python3-tk` (Debian, Ubuntu) or `sudo dnf install python3-tkinter` (Fedora).
+- **macOS:** the python.org installer includes tkinter; with Homebrew, `brew install python-tk`.
+
+## Build the exe
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build_exe.ps1
+```
+
+The script creates a private virtual environment in `build\venv`, installs [PyInstaller](https://pyinstaller.org/) there and writes `dist\FileSortZip.exe`, a single windowed file with the app icon. Its version details read *FileSortZip*, so Task Manager and the taskbar show FileSortZip instead of Python.
+
+## Tests
+
+```bash
+python tests/test_all.py
+```
+
+The test runs the real window hidden and checks every mode, format, option and conflict rule, plus settings persistence, end to end. RAR and 7Z cases are skipped when those tools are not installed.
 
 ---
 
 ## Project layout
 
 ```
-filesortzip.pyw      the app (single file, standard library only)
-filesortzip.ico      app icon
-install.ps1          Windows installer (shortcuts + right-click menu)
-uninstall.ps1        Windows uninstaller
-Install.bat          double-click wrapper for install.ps1
-Uninstall.bat        double-click wrapper for uninstall.ps1
-extras/              .reg files to switch the Windows 11 classic menu on/off
-docs/screenshot.png  screenshot used in this README
+filesortzip.pyw          the app (one file, standard library only)
+filesortzip.ico          app icon
+Install.bat              double-click installer (runs install.ps1)
+Uninstall.bat            double-click uninstaller (runs uninstall.ps1)
+install.ps1              shortcuts + right-click menu, exe or Python
+uninstall.ps1            removes them again
+packaging/
+  build_exe.ps1          builds dist\FileSortZip.exe with PyInstaller
+  version_info.txt       exe name, description and version
+tests/test_all.py        end-to-end test suite
+extras/                  .reg files for the Windows 11 classic menu
+docs/screenshot.png      the screenshot above
 ```
 
 ## Contributing
 
-Issues and pull requests are welcome. Please keep the app a single file with no third-party dependencies.
+Issues and pull requests are welcome. Please keep the app one file with no third-party dependencies, and run `python tests/test_all.py` before sending a change.
 
 ## License
 

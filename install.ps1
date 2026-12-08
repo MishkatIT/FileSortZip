@@ -3,7 +3,8 @@
     Installs FileSortZip for the current Windows user (no admin rights needed).
 
 .DESCRIPTION
-    - Finds pythonw.exe (Python 3.8+ with tkinter)
+    - Uses FileSortZip.exe if it is next to this script (or in dist\);
+      otherwise finds pythonw.exe (Python 3.8+ with tkinter) and runs the script
     - Creates Desktop and Start Menu shortcuts
     - Adds "Open in FileSortZip" to the Explorer right-click menu
       (folders, folder background and files)
@@ -33,6 +34,8 @@ $ErrorActionPreference = 'Stop'
 $AppName = 'FileSortZip'
 $Dir     = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Script  = Join-Path $Dir 'filesortzip.pyw'
+$Exe     = @((Join-Path $Dir 'FileSortZip.exe'), (Join-Path $Dir 'dist\FileSortZip.exe')) |
+           Where-Object { Test-Path $_ } | Select-Object -First 1
 $Icon    = Join-Path $Dir 'filesortzip.ico'
 
 function Step($msg) { Write-Host "  > $msg" -ForegroundColor Cyan }
@@ -40,7 +43,12 @@ function Done($msg) { Write-Host "  OK $msg" -ForegroundColor Green }
 
 Write-Host "`nInstalling $AppName from $Dir`n"
 
-if (-not (Test-Path $Script)) { throw "filesortzip.pyw not found next to install.ps1" }
+if ($Exe) {
+    $Target = $Exe; $Pre = ''
+    if (-not (Test-Path $Icon)) { $Icon = $Exe }
+    Done "Using $Exe"
+} else {
+if (-not (Test-Path $Script)) { throw "Neither FileSortZip.exe nor filesortzip.pyw found next to install.ps1" }
 
 # ---------------------------------------------------------------- find pythonw
 Step 'Looking for Python (pythonw.exe)'
@@ -80,16 +88,18 @@ if ($LASTEXITCODE -ne 0) {
     throw "Python at $python has no tkinter. Re-run the Python installer and enable 'tcl/tk and IDLE'."
 }
 Done "Using $pythonw"
+$Target = $pythonw; $Pre = "`"$Script`" "
+}
 
 # ---------------------------------------------------------------- shortcuts
 $shell = New-Object -ComObject WScript.Shell
 function New-Shortcut($path) {
     $s = $shell.CreateShortcut($path)
-    $s.TargetPath       = $pythonw
-    $s.Arguments        = "`"$Script`""
+    $s.TargetPath       = $Target
+    $s.Arguments        = $Pre.Trim()
     $s.WorkingDirectory = $Dir
     $s.IconLocation     = "$Icon,0"
-    $s.Description      = 'Organize & zip files by extension'
+    $s.Description      = 'Sort files into zips or folders'
     $s.Save()
 }
 
@@ -116,7 +126,7 @@ if (-not $NoContextMenu) {
         Set-ItemProperty -LiteralPath $key -Name 'Icon'      -Value $Icon
         New-Item -Path "$key\command" -Force | Out-Null
         Set-ItemProperty -LiteralPath "$key\command" -Name '(default)' `
-            -Value "`"$pythonw`" `"$Script`" `"$($entries[$base])`""
+            -Value "`"$Target`" $Pre`"$($entries[$base])`""
     }
     Done 'Right-click menu: "Open in FileSortZip"'
 }
@@ -131,7 +141,8 @@ if ($ClassicMenu) {
 }
 
 Write-Host "`n$AppName is installed." -ForegroundColor Green
-if (-not $NoContextMenu -and -not $ClassicMenu -and [Environment]::OSVersion.Version.Build -ge 22000) {
+$classicOn = Test-Path 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32'
+if (-not $NoContextMenu -and -not $ClassicMenu -and -not $classicOn -and [Environment]::OSVersion.Version.Build -ge 22000) {
     Write-Host "Windows 11: the right-click entry is under 'Show more options' (or Shift + right-click)."
     Write-Host "Run install.ps1 -ClassicMenu to show it in the first menu."
 }
